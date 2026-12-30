@@ -18,6 +18,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Download 3D vehicle asset
+        run: |
+          mkdir -p assets
+          curl -fL --retry 3 "https://cdn.mint.gg/owned-artifacts/cf5985381df444d6869d04e90690da4eef504e944f8b3c659254025101774674" -o assets/yellow_sports_car.glb
+          test "$(stat -c%s assets/yellow_sports_car.glb)" -gt 1000000
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
