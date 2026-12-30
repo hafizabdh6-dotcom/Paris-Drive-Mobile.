@@ -15,6 +15,9 @@ var right_pressed := false
 var hud_speed: Label
 var touch_controls: CanvasLayer
 var world_environment: WorldEnvironment
+var sun_light: DirectionalLight3D
+var quality_level := "high"
+var settings_panel: PanelContainer
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var imported_car_model: Node3D
@@ -26,6 +29,7 @@ const ROAD_WIDTH := 18.0
 const BLOCK_LENGTH := 42.0
 
 func _ready() -> void:
+	_load_settings()
 	_build_environment()
 	_build_city()
 	_build_landmarks()
@@ -33,6 +37,7 @@ func _ready() -> void:
 	_build_traffic()
 	_build_camera()
 	_build_hud()
+	_apply_quality()
 
 func _process(delta: float) -> void:
 	var steer_input := float(right_pressed) - float(left_pressed)
@@ -121,7 +126,8 @@ func _build_environment() -> void:
 	world_environment = WorldEnvironment.new()
 	world_environment.environment = env
 	add_child(world_environment)
-	var sun := DirectionalLight3D.new()
+	sun_light = DirectionalLight3D.new()
+	var sun := sun_light
 	sun.rotation_degrees = Vector3(-48, -32, 0)
 	sun.light_energy = 1.35
 	sun.shadow_enabled = true
@@ -334,6 +340,7 @@ func _build_hud() -> void:
 	_add_button(root,"REV",Vector2(-300,-112),Vector2(88,78),"reverse")
 	_add_button(root,"BRAKE",Vector2(-202,-112),Vector2(88,78),"brake")
 	_add_button(root,"GAS",Vector2(-104,-112),Vector2(88,78),"gas")
+	_add_settings_menu(root)
 
 func _add_button(parent: Control, caption: String, offset: Vector2, size: Vector2, action: String) -> void:
 	var b := Button.new()
@@ -384,3 +391,118 @@ func _button_style(color: Color) -> StyleBoxFlat:
 	s.border_width_bottom = 2
 	s.border_color = Color(1,1,1,0.3)
 	return s
+
+func _load_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load("user://settings.cfg") == OK:
+		quality_level = str(config.get_value("graphics", "quality", "high"))
+	if not ["low", "medium", "high", "ultra"].has(quality_level):
+		quality_level = "high"
+
+func _save_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value("graphics", "quality", quality_level)
+	config.save("user://settings.cfg")
+
+func _apply_quality() -> void:
+	var viewport := get_viewport()
+	match quality_level:
+		"low":
+			viewport.scaling_3d_scale = 0.70
+			viewport.msaa_3d = Viewport.MSAA_DISABLED
+			sun_light.shadow_enabled = false
+			world_environment.environment.fog_enabled = false
+			world_environment.environment.ambient_light_energy = 0.8
+		"medium":
+			viewport.scaling_3d_scale = 0.82
+			viewport.msaa_3d = Viewport.MSAA_2X
+			sun_light.shadow_enabled = true
+			world_environment.environment.fog_enabled = true
+			world_environment.environment.fog_density = 0.0012
+			world_environment.environment.ambient_light_energy = 0.7
+		"high":
+			viewport.scaling_3d_scale = 1.0
+			viewport.msaa_3d = Viewport.MSAA_2X
+			sun_light.shadow_enabled = true
+			world_environment.environment.fog_enabled = true
+			world_environment.environment.fog_density = 0.0018
+			world_environment.environment.ambient_light_energy = 0.65
+		"ultra":
+			viewport.scaling_3d_scale = 1.0
+			viewport.msaa_3d = Viewport.MSAA_4X
+			sun_light.shadow_enabled = true
+			world_environment.environment.fog_enabled = true
+			world_environment.environment.fog_density = 0.0022
+			world_environment.environment.ambient_light_energy = 0.72
+	_save_settings()
+
+func _add_settings_menu(root: Control) -> void:
+	var open_button := Button.new()
+	open_button.text = "⚙  SETTINGS"
+	open_button.position = Vector2(-190, 24)
+	open_button.size = Vector2(166, 48)
+	open_button.anchor_left = 1.0
+	open_button.anchor_right = 1.0
+	open_button.add_theme_font_size_override("font_size", 16)
+	open_button.add_theme_color_override("font_color", Color.WHITE)
+	open_button.add_theme_stylebox_override("normal", _button_style(Color(0.06,0.08,0.10,0.86)))
+	open_button.add_theme_stylebox_override("pressed", _button_style(Color(0.85,0.55,0.05,0.95)))
+	root.add_child(open_button)
+
+	settings_panel = PanelContainer.new()
+	settings_panel.position = Vector2(-294, 82)
+	settings_panel.size = Vector2(270, 286)
+	settings_panel.anchor_left = 1.0
+	settings_panel.anchor_right = 1.0
+	settings_panel.visible = false
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.035,0.05,0.07,0.96)
+	panel_style.border_color = Color(0.9,0.62,0.12,0.95)
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(16)
+	panel_style.content_margin_left = 14
+	panel_style.content_margin_right = 14
+	panel_style.content_margin_top = 12
+	panel_style.content_margin_bottom = 12
+	settings_panel.add_theme_stylebox_override("panel", panel_style)
+	root.add_child(settings_panel)
+
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 10)
+	settings_panel.add_child(content)
+	var heading := Label.new()
+	heading.text = "GRAPHICS QUALITY"
+	heading.add_theme_font_size_override("font_size", 19)
+	heading.add_theme_color_override("font_color", Color(1.0,0.78,0.28))
+	content.add_child(heading)
+	var hint := Label.new()
+	hint.text = "Choose the best balance for your phone"
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color(0.78,0.82,0.86))
+	content.add_child(hint)
+	for level in ["low", "medium", "high", "ultra"]:
+		var quality_button := Button.new()
+		quality_button.text = level.to_upper() + ("   ✓" if quality_level == level else "")
+		quality_button.custom_minimum_size = Vector2(0, 38)
+		quality_button.add_theme_font_size_override("font_size", 15)
+		quality_button.add_theme_color_override("font_color", Color.WHITE)
+		quality_button.add_theme_stylebox_override("normal", _button_style(Color(0.12,0.15,0.18,0.98)))
+		quality_button.add_theme_stylebox_override("pressed", _button_style(Color(0.78,0.48,0.06,1.0)))
+		quality_button.pressed.connect(_select_quality.bind(level))
+		content.add_child(quality_button)
+	var close_button := Button.new()
+	close_button.text = "CLOSE"
+	close_button.custom_minimum_size = Vector2(0, 34)
+	close_button.pressed.connect(func(): settings_panel.visible = false)
+	content.add_child(close_button)
+	open_button.pressed.connect(func(): settings_panel.visible = not settings_panel.visible)
+
+func _select_quality(level: String) -> void:
+	quality_level = level
+	_apply_quality()
+	settings_panel.queue_free()
+	settings_panel = null
+	# Rebuild the menu so the selected preset is marked.
+	var root := touch_controls.get_child(0) as Control
+	_add_settings_menu(root)
+	settings_panel.visible = true
