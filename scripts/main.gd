@@ -23,6 +23,7 @@ var settings_panel: PanelContainer
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var traffic_current_speeds: Array[float] = []
+var traffic_brake_materials: Array[StandardMaterial3D] = []
 var imported_car_model: Node3D
 var hud_notice: Label
 var collision_cooldown := 0.0
@@ -101,6 +102,10 @@ func _process(delta: float) -> void:
 			if distance_to_signal <= safe_braking_distance + 12.0:
 				target_speed = 0.0
 		traffic_current_speeds[i] = move_toward(traffic_current_speeds[i], target_speed, 12.0 * delta)
+		if i < traffic_brake_materials.size():
+			var is_braking := traffic_current_speeds[i] < cruise_speed - 0.8
+			traffic_brake_materials[i].emission_energy_multiplier = 2.1 if is_braking else 0.35
+			traffic_brake_materials[i].albedo_color = Color(1.0,0.025,0.008) if is_braking else Color(0.42,0.018,0.012)
 		var travel_distance := traffic_current_speeds[i] * delta
 		# Clamp movement at the stop line so a car cannot creep through a red light.
 		if signal_is_red_or_amber and distance_to_signal < 100.0 and target_speed == 0.0:
@@ -485,7 +490,13 @@ func _build_traffic() -> void:
 				wheel.rotation.z = PI/2
 		for lx in [-0.62,0.62]:
 			_box(npc,Vector3(0.34,0.14,0.06),Vector3(lx,0.72,-2.03),_mat(Color(0.92,0.94,1.0),0.2),"Traffic headlight")
-			_box(npc,Vector3(0.34,0.14,0.06),Vector3(lx,0.72,2.03),_mat(Color(0.82,0.025,0.015)),"Traffic tail light")
+		var traffic_brake_material := _mat(Color(0.42,0.018,0.012),0.25,0.0)
+		traffic_brake_material.emission_enabled = true
+		traffic_brake_material.emission = Color(1.0,0.018,0.006)
+		traffic_brake_material.emission_energy_multiplier = 0.35
+		for lx in [-0.62,0.62]:
+			_box(npc,Vector3(0.34,0.14,0.06),Vector3(lx,0.72,2.03),traffic_brake_material,"Traffic brake light")
+		traffic_brake_materials.append(traffic_brake_material)
 		traffic_cars.append(npc)
 		var initial_traffic_speed := randf_range(8.0, 20.0)
 		traffic_speeds.append(initial_traffic_speed)
