@@ -28,6 +28,8 @@ var game_paused := false
 var pause_button: Button
 var camera_follow_distance := 10.5
 var rear_lights: Array[OmniLight3D] = []
+var rear_lens_materials: Array[StandardMaterial3D] = []
+var reverse_lights: Array[OmniLight3D] = []
 
 const ROAD_WIDTH := 18.0
 const BLOCK_LENGTH := 42.0
@@ -83,7 +85,11 @@ func _process(delta: float) -> void:
 	if is_instance_valid(hud_notice):
 		hud_notice.visible = notice_timer > 0.0
 	for rear_light in rear_lights:
-		rear_light.light_energy = 2.2 if braking or reverse_pressed else 0.35
+		rear_light.light_energy = 3.2 if braking else (1.45 if reverse_pressed else 0.75)
+	for lens_material in rear_lens_materials:
+		lens_material.emission_energy_multiplier = 2.0 if braking else (1.15 if reverse_pressed else 0.8)
+	for reverse_light in reverse_lights:
+		reverse_light.light_energy = 2.4 if reverse_pressed else 0.0
 	_update_camera(delta)
 	if is_instance_valid(hud_speed):
 		hud_speed.text = "%03d  KM/H" % int(absf(speed) * 3.6)
@@ -298,26 +304,52 @@ func _build_vehicle_lights() -> void:
 
 		var lens := MeshInstance3D.new()
 		var lens_mesh := BoxMesh.new()
-		lens_mesh.size = Vector3(0.42, 0.16, 0.07)
+		lens_mesh.size = Vector3(0.50, 0.19, 0.075)
 		lens.mesh = lens_mesh
 		var lens_material := StandardMaterial3D.new()
-		lens_material.albedo_color = Color(0.72, 0.018, 0.012)
+		lens_material.albedo_color = Color(0.82, 0.012, 0.008)
 		lens_material.emission_enabled = true
-		lens_material.emission = Color(0.8, 0.015, 0.008)
-		lens_material.emission_energy_multiplier = 0.55
+		lens_material.emission = Color(1.0, 0.012, 0.006)
+		lens_material.emission_energy_multiplier = 0.8
 		lens.material_override = lens_material
-		lens.position = Vector3(float(side) * 0.72, 0.70, 2.22)
+		lens.position = Vector3(float(side) * 0.72, 0.72, 2.25)
 		car.add_child(lens)
+		rear_lens_materials.append(lens_material)
 
+		# Red rear lamps brighten during braking.
 		var rear_light := OmniLight3D.new()
-		rear_light.name = "Brake light"
-		rear_light.position = Vector3(float(side) * 0.72, 0.72, 2.28)
-		rear_light.light_color = Color(1.0, 0.025, 0.012)
-		rear_light.light_energy = 0.35
-		rear_light.omni_range = 7.0
+		rear_light.name = "Rear brake and tail lamp"
+		rear_light.position = Vector3(float(side) * 0.72, 0.72, 2.34)
+		rear_light.light_color = Color(1.0, 0.018, 0.008)
+		rear_light.light_energy = 0.75
+		rear_light.omni_range = 5.0
 		rear_light.shadow_enabled = false
 		car.add_child(rear_light)
 		rear_lights.append(rear_light)
+
+		# Separate white lamps illuminate when reversing.
+		var reverse_lens := MeshInstance3D.new()
+		var reverse_mesh := BoxMesh.new()
+		reverse_mesh.size = Vector3(0.19, 0.09, 0.045)
+		reverse_lens.mesh = reverse_mesh
+		var reverse_material := StandardMaterial3D.new()
+		reverse_material.albedo_color = Color(0.82, 0.9, 1.0)
+		reverse_material.emission_enabled = true
+		reverse_material.emission = Color(0.72, 0.88, 1.0)
+		reverse_material.emission_energy_multiplier = 0.0
+		reverse_lens.material_override = reverse_material
+		reverse_lens.position = Vector3(float(side) * 0.72, 0.57, 2.27)
+		car.add_child(reverse_lens)
+
+		var reverse_light := OmniLight3D.new()
+		reverse_light.name = "White reverse lamp"
+		reverse_light.position = Vector3(float(side) * 0.72, 0.58, 2.38)
+		reverse_light.light_color = Color(0.72, 0.86, 1.0)
+		reverse_light.light_energy = 0.0
+		reverse_light.omni_range = 4.0
+		reverse_light.shadow_enabled = false
+		car.add_child(reverse_light)
+		reverse_lights.append(reverse_light)
 
 func _build_traffic() -> void:
 	var colors := [Color(0.78,0.08,0.045), Color(0.12,0.22,0.32), Color(0.82,0.82,0.78), Color(0.12,0.13,0.14), Color(0.72,0.55,0.16)]
@@ -349,9 +381,9 @@ func _build_camera() -> void:
 	camera.current = true
 
 func _update_camera(delta: float) -> void:
+	# Hard-lock the chase camera to the selected offset without spring-back or zoom drift.
 	var desired := car.global_position + car.global_transform.basis * Vector3(0,camera_follow_distance * 0.48,camera_follow_distance)
-	camera.global_position = camera.global_position.lerp(desired, minf(delta * 5.0, 1.0))
-	# Keep the selected camera zoom fixed while driving; speed must not push the view back.
+	camera.global_position = desired
 	camera.fov = 70.0
 	car.rotation.z = lerpf(car.rotation.z, -steering * clampf(absf(speed) / 30.0, 0.0, 1.0) * 0.075, minf(delta * 4.0, 1.0))
 	camera.look_at(car.global_position + car.global_transform.basis * Vector3(0,1.0,-camera_follow_distance * 0.75), Vector3.UP)
