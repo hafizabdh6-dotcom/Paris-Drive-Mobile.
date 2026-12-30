@@ -64,6 +64,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_city()
 	_build_road_markings()
+	_build_road_surface_details()
 	_build_street_details()
 	_build_night_lighting()
 	_build_landmarks()
@@ -380,6 +381,34 @@ func _build_road_markings() -> void:
 	for junction in range(1, 8):
 		var stop_z := -float(junction) * 180.0 + 10.0
 		_box(self, Vector3(16.2, 0.035, 0.48), Vector3(0.0, 0.02, stop_z), stop_white, "Traffic signal stop line")
+
+
+func _build_road_surface_details() -> void:
+	# Subtle, lightweight street-surface details: manhole covers and curbside drains.
+	var manhole_outer := _mat(Color(0.16, 0.17, 0.17), 0.78, 0.48)
+	var manhole_inner := _mat(Color(0.23, 0.24, 0.23), 0.82, 0.38)
+	var drain_metal := _mat(Color(0.12, 0.13, 0.13), 0.72, 0.62)
+	var curb_stone := _mat(Color(0.48, 0.47, 0.44), 0.9, 0.0)
+	# Small repeating curb stones make the pavement edge less like one solid slab.
+	for z in range(-1440, 60, 8):
+		for side in [-1, 1]:
+			_box(self, Vector3(0.22, 0.16, 7.7), Vector3(float(side) * 9.08, -0.015, float(z)), curb_stone, "Granite curb segment")
+	# Manhole covers sit flush with the asphalt at regular but varied intervals.
+	for i in range(12):
+		var cover_z := -float(i) * 118.0 - 34.0
+		var cover_x := -4.8 if i % 2 == 0 else 4.8
+		_cylinder(self, 0.52, 0.045, Vector3(cover_x, 0.005, cover_z), manhole_outer)
+		_cylinder(self, 0.43, 0.048, Vector3(cover_x, 0.029, cover_z), manhole_inner)
+		for groove in range(6):
+			var groove_bar := _box(self, Vector3(0.055, 0.012, 0.56), Vector3(cover_x - 0.25 + float(groove) * 0.10, 0.056, cover_z), drain_metal, "Manhole cover groove")
+			groove_bar.rotation.y = 0.18
+	# Narrow storm-water grates along both gutters.
+	for z in range(-1400, 40, 36):
+		for side in [-1, 1]:
+			var grate_x := float(side) * 8.25
+			_box(self, Vector3(0.48, 0.035, 1.55), Vector3(grate_x, 0.006, float(z)), drain_metal, "Roadside storm drain")
+			for bar in range(5):
+				_box(self, Vector3(0.40, 0.018, 0.055), Vector3(grate_x, 0.03, float(z) - 0.58 + float(bar) * 0.29), manhole_inner, "Storm drain slot")
 
 func _build_street_details() -> void:
 	# Paris-style street furniture and signalized junctions, built from lightweight meshes.
