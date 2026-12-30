@@ -1,0 +1,269 @@
+extends Node3D
+
+# Paris Drive Mobile — first Android prototype.
+# Geometry is generated locally so the APK does not depend on remote assets.
+
+var car: Node3D
+var camera: Camera3D
+var speed := 0.0
+var steering := 0.0
+var throttle := false
+var braking := false
+var left_pressed := false
+var right_pressed := false
+var hud_speed: Label
+var touch_controls: CanvasLayer
+var world_environment: WorldEnvironment
+
+const ROAD_WIDTH := 18.0
+const BLOCK_LENGTH := 42.0
+
+func _ready() -> void:
+	_build_environment()
+	_build_city()
+	_build_landmarks()
+	_build_car()
+	_build_camera()
+	_build_hud()
+
+func _process(delta: float) -> void:
+	var steer_input := float(right_pressed) - float(left_pressed)
+	steering = lerp(steering, steer_input, minf(delta * 4.0, 1.0))
+	if throttle:
+		speed = move_toward(speed, 42.0, delta * 13.0)
+	elif braking:
+		speed = move_toward(speed, 0.0, delta * 32.0)
+	else:
+		speed = move_toward(speed, 0.0, delta * 2.0)
+	car.rotate_y(-steering * delta * (0.75 + speed * 0.018))
+	var forward := -car.global_transform.basis.z
+	car.global_position += forward * speed * delta
+	car.global_position.x = clampf(car.global_position.x, -ROAD_WIDTH * 0.5 + 1.4, ROAD_WIDTH * 0.5 - 1.4)
+	_update_camera(delta)
+	if is_instance_valid(hud_speed):
+		hud_speed.text = "%03d  KM/H" % int(speed * 3.6)
+
+func _mat(color: Color, roughness := 0.8, metallic := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = roughness
+	m.metallic = metallic
+	return m
+
+func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, name := "Mesh") -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.name = name
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	node.mesh = mesh
+	node.material_override = material
+	node.position = pos
+	parent.add_child(node)
+	return node
+
+func _cylinder(parent: Node3D, radius: float, height: float, pos: Vector3, material: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 16
+	node.mesh = mesh
+	node.material_override = material
+	node.position = pos
+	parent.add_child(node)
+	return node
+
+func _build_environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = Sky.new()
+	env.sky.sky_material = ProceduralSkyMaterial.new()
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.65
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.15
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+	world_environment = WorldEnvironment.new()
+	world_environment.environment = env
+	add_child(world_environment)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48, -32, 0)
+	sun.light_energy = 1.35
+	sun.shadow_enabled = true
+	add_child(sun)
+
+func _build_city() -> void:
+	var asphalt := _mat(Color(0.105, 0.115, 0.13), 0.96)
+	var sidewalk := _mat(Color(0.55, 0.53, 0.49))
+	var lane := _mat(Color(0.88, 0.82, 0.62))
+	var road := _box(self, Vector3(ROAD_WIDTH, 0.22, 1500), Vector3(0, -0.14, -700), asphalt, "Paris asphalt")
+	_box(self, Vector3(ROAD_WIDTH + 7, 0.28, 1500), Vector3(0, -0.30, -700), sidewalk, "Road foundation")
+	for x in [-ROAD_WIDTH * 0.5 - 1.5, ROAD_WIDTH * 0.5 + 1.5]:
+		_box(self, Vector3(3, 0.32, 1500), Vector3(x, -0.08, -700), sidewalk, "Stone sidewalk")
+	for z in range(-1450, 100, 18):
+		_box(self, Vector3(0.16, 0.025, 7), Vector3(0, 0.0, float(z)), lane, "Lane marking")
+	# Parisian blocks on both sides, with mansard roofs, windows and balconies.
+	for side in [-1, 1]:
+		for i in range(36):
+			var z := -float(i) * BLOCK_LENGTH - 12.0
+			var x := float(side) * 18.0
+			var h := 17.0 + float((i * 7) % 8)
+			var facade := _mat([Color(0.72,0.66,0.56), Color(0.78,0.72,0.62), Color(0.64,0.60,0.54)][i % 3])
+			var building := Node3D.new()
+			building.position = Vector3(x, 0, z)
+			add_child(building)
+			_box(building, Vector3(15, h, 29), Vector3(0, h * 0.5, 0), facade, "Haussmann facade")
+			_box(building, Vector3(15.5, 1.4, 29.5), Vector3(0, h + 0.5, 0), _mat(Color(0.22,0.23,0.25)), "Mansard roof")
+			for floor in range(2, int(h / 3.2)):
+				for col in range(3):
+					var wx := -4.8 + float(col) * 4.8
+					_box(building, Vector3(1.45, 1.9, 0.12), Vector3(wx, float(floor) * 3.0, -14.58), _mat(Color(0.17,0.25,0.31),0.25), "Window")
+					_box(building, Vector3(1.8, 0.13, 0.55), Vector3(wx, float(floor) * 3.0 - 1.0, -14.3), _mat(Color(0.25,0.25,0.24),0.45,0.6), "Balcony")
+			_box(building, Vector3(15.3, 0.32, 29.8), Vector3(0, 3.2, 0), _mat(Color(0.86,0.82,0.74)), "Stone cornice")
+	# Street lamps and trees for visual depth.
+	for z in range(-1400, 0, 34):
+		for side in [-1, 1]:
+			var x := float(side) * 10.0
+			_cylinder(self, 0.10, 5.5, Vector3(x, 2.75, float(z)), _mat(Color(0.12,0.13,0.14),0.35,0.7))
+			_box(self, Vector3(1.2,0.12,0.12), Vector3(x - float(side)*0.45,5.35,float(z)), _mat(Color(0.13,0.14,0.15),0.35,0.5))
+			var trunk := _cylinder(self, 0.22, 2.5, Vector3(float(side)*12.0,1.25,float(z)), _mat(Color(0.28,0.18,0.12)))
+			var crown := _cylinder(self, 1.35, 2.5, Vector3(float(side)*12.0,3.1,float(z)), _mat(Color(0.13,0.32,0.19)))
+			crown.scale = Vector3(1.0,1.0,1.0)
+
+func _build_landmarks() -> void:
+	var bronze := _mat(Color(0.40,0.29,0.18),0.55,0.65)
+	# Eiffel Tower, visible ahead in the skyline.
+	var tower := Node3D.new()
+	tower.position = Vector3(-35,0,-210)
+	add_child(tower)
+	_box(tower, Vector3(13,1.2,13), Vector3(0,0.6,0), bronze)
+	_box(tower, Vector3(8,1.0,8), Vector3(0,7,0), bronze)
+	for y in range(1, 13):
+		var yy := float(y) * 2.0
+		var w := 13.0 - float(y) * 0.82
+		var bar := _box(tower, Vector3(w,0.42,0.5), Vector3(0,yy,0), bronze)
+		bar.rotation.z = 0.0
+		for side in [-1,1]:
+			var leg := _box(tower, Vector3(0.55,2.3,0.55), Vector3(float(side)*(7.0-float(y)*0.5),yy,0), bronze)
+			leg.rotation.z = float(side) * -0.22
+	_box(tower, Vector3(0.7,12,0.7), Vector3(0,28,0), bronze)
+	# Arc de Triomphe as a recognizable monumental arch.
+	var arc := Node3D.new()
+	arc.position = Vector3(42,0,-390)
+	add_child(arc)
+	var stone := _mat(Color(0.68,0.61,0.50))
+	_box(arc, Vector3(18,3,10), Vector3(0,19,0), stone)
+	_box(arc, Vector3(4,18,10), Vector3(-7,9,0), stone)
+	_box(arc, Vector3(4,18,10), Vector3(7,9,0), stone)
+	# Seine river and embankments running parallel to a distant avenue.
+	var water := _mat(Color(0.10,0.30,0.39),0.22,0.35)
+	_box(self, Vector3(42,0.3,360), Vector3(65,-0.08,-600), water, "River Seine")
+	for side in [-1,1]:
+		_box(self, Vector3(1.0,1.1,360), Vector3(43 + float(side)*21.5,0.45,-600), stone, "Seine embankment")
+
+func _build_car() -> void:
+	car = Node3D.new()
+	car.position = Vector3(0,0.35,0)
+	add_child(car)
+	var yellow := _mat(Color(1.0,0.72,0.015),0.24,0.72)
+	var black := _mat(Color(0.035,0.04,0.045),0.25,0.35)
+	var glass := _mat(Color(0.055,0.12,0.16,0.88),0.12,0.5)
+	_box(car, Vector3(2.15,0.52,4.5), Vector3(0,0.62,0), yellow, "Lamborghini body")
+	_box(car, Vector3(1.72,0.65,1.85), Vector3(0,1.15,0.15), black, "Roof")
+	_box(car, Vector3(1.58,0.48,1.55), Vector3(0,1.2,-0.02), glass, "Windshield")
+	_box(car, Vector3(1.7,0.12,0.6), Vector3(0,0.88,-1.75), yellow, "Front hood")
+	_box(car, Vector3(1.7,0.14,0.55), Vector3(0,0.88,1.9), yellow, "Rear deck")
+	for x in [-1.08,1.08]:
+		for z in [-1.45,1.45]:
+			var wheel := _cylinder(car,0.43,0.28,Vector3(x,0.43,z),black)
+			wheel.rotation.z = PI/2
+			var hub := _cylinder(car,0.20,0.30,Vector3(x*1.01,0.43,z),_mat(Color(0.62,0.64,0.66),0.2,0.85))
+			hub.rotation.z = PI/2
+	for x in [-0.72,0.72]:
+		_box(car,Vector3(0.48,0.18,0.08),Vector3(x,0.67,-2.27),_mat(Color(0.92,0.96,1.0),0.18), "LED headlight")
+		_box(car,Vector3(0.42,0.15,0.08),Vector3(x,0.67,2.27),_mat(Color(0.8,0.025,0.015)), "Tail light")
+	_box(car,Vector3(2.0,0.10,0.25),Vector3(0,1.02,2.25),black,"Rear spoiler")
+
+func _build_camera() -> void:
+	camera = Camera3D.new()
+	camera.fov = 72
+	camera.position = Vector3(0,5.4,9.8)
+	add_child(camera)
+	camera.look_at(car.global_position + Vector3(0,1.0,-8), Vector3.UP)
+	camera.current = true
+
+func _update_camera(delta: float) -> void:
+	var desired := car.global_position + car.global_transform.basis * Vector3(0,5.0,10.5)
+	camera.global_position = camera.global_position.lerp(desired, minf(delta*4.0,1.0))
+	camera.look_at(car.global_position + car.global_transform.basis * Vector3(0,1.0,-8.0), Vector3.UP)
+
+func _build_hud() -> void:
+	touch_controls = CanvasLayer.new()
+	add_child(touch_controls)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	touch_controls.add_child(root)
+	hud_speed = Label.new()
+	hud_speed.text = "000  KM/H"
+	hud_speed.add_theme_font_size_override("font_size",28)
+	hud_speed.add_theme_color_override("font_color",Color.WHITE)
+	hud_speed.position = Vector2(24,22)
+	root.add_child(hud_speed)
+	var title := Label.new()
+	title.text = "PARIS  •  DRIVE"
+	title.add_theme_font_size_override("font_size",18)
+	title.add_theme_color_override("font_color",Color(1,0.82,0.28))
+	title.position = Vector2(24,58)
+	root.add_child(title)
+	_add_button(root,"◀",Vector2(28,-112),Vector2(78,78),"left")
+	_add_button(root,"▶",Vector2(118,-112),Vector2(78,78),"right")
+	_add_button(root,"BRAKE",Vector2(-202,-112),Vector2(88,78),"brake")
+	_add_button(root,"GAS",Vector2(-104,-112),Vector2(88,78),"gas")
+
+func _add_button(parent: Control, caption: String, offset: Vector2, size: Vector2, action: String) -> void:
+	var b := Button.new()
+	b.text = caption
+	b.size = size
+	b.add_theme_font_size_override("font_size",20)
+	b.add_theme_color_override("font_color",Color.WHITE)
+	b.add_theme_stylebox_override("normal",_button_style(Color(0.06,0.08,0.10,0.82)))
+	b.add_theme_stylebox_override("pressed",_button_style(Color(0.85,0.55,0.05,0.95)))
+	if offset.x < 0:
+		b.anchor_left = 1.0
+		b.anchor_right = 1.0
+	else:
+		b.anchor_left = 0.0
+		b.anchor_right = 0.0
+	b.anchor_top = 1.0
+	b.anchor_bottom = 1.0
+	b.position = offset
+	b.size = size
+	parent.add_child(b)
+	match action:
+		"left":
+			b.button_down.connect(func(): left_pressed = true)
+			b.button_up.connect(func(): left_pressed = false)
+		"right":
+			b.button_down.connect(func(): right_pressed = true)
+			b.button_up.connect(func(): right_pressed = false)
+		"gas":
+			b.button_down.connect(func(): throttle = true)
+			b.button_up.connect(func(): throttle = false)
+		"brake":
+			b.button_down.connect(func(): braking = true)
+			b.button_up.connect(func(): braking = false)
+
+func _button_style(color: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.corner_radius_top_left = 18
+	s.corner_radius_top_right = 18
+	s.corner_radius_bottom_left = 18
+	s.corner_radius_bottom_right = 18
+	s.border_width_left = 2
+	s.border_width_right = 2
+	s.border_width_top = 2
+	s.border_width_bottom = 2
+	s.border_color = Color(1,1,1,0.3)
+	return s
