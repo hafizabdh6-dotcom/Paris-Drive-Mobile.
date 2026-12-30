@@ -301,17 +301,18 @@ func _build_traffic() -> void:
 func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.fov = 70
-	camera.position = Vector3(0,5.4,9.8)
+	camera.position = Vector3(0,camera_follow_distance * 0.48,camera_follow_distance)
 	add_child(camera)
-	camera.look_at(car.global_position + Vector3(0,1.0,-8), Vector3.UP)
+	camera.look_at(car.global_position + Vector3(0,1.0,-camera_follow_distance * 0.75), Vector3.UP)
 	camera.current = true
 
 func _update_camera(delta: float) -> void:
-	var desired := car.global_position + car.global_transform.basis * Vector3(0,5.0,camera_follow_distance)
-	camera.global_position = camera.global_position.lerp(desired, minf(delta*4.0,1.0))
-	camera.fov = lerpf(camera.fov, 70.0 + clampf(absf(speed) / 44.0, 0.0, 1.0) * 8.0, minf(delta * 2.2, 1.0))
+	var desired := car.global_position + car.global_transform.basis * Vector3(0,camera_follow_distance * 0.48,camera_follow_distance)
+	camera.global_position = camera.global_position.lerp(desired, minf(delta * 5.0, 1.0))
+	# Keep the selected camera zoom fixed while driving; speed must not push the view back.
+	camera.fov = 70.0
 	car.rotation.z = lerpf(car.rotation.z, -steering * clampf(absf(speed) / 30.0, 0.0, 1.0) * 0.075, minf(delta * 4.0, 1.0))
-	camera.look_at(car.global_position + car.global_transform.basis * Vector3(0,1.0,-8.0), Vector3.UP)
+	camera.look_at(car.global_position + car.global_transform.basis * Vector3(0,1.0,-camera_follow_distance * 0.75), Vector3.UP)
 
 func _build_hud() -> void:
 	touch_controls = CanvasLayer.new()
