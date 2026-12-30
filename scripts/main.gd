@@ -73,23 +73,24 @@ func _process(delta: float) -> void:
 		nitro_active = nitro_pressed and nitro_energy > 0.0 and speed >= 0.0
 		var target_speed := 58.0 if nitro_active else 44.0
 		speed = move_toward(speed, target_speed, delta * (16.0 if nitro_active else 10.5))
-	else:
-		nitro_active = false
-	if nitro_active:
-		nitro_energy = maxf(0.0, nitro_energy - delta * 28.0)
-	else:
-		nitro_energy = minf(100.0, nitro_energy + delta * 11.0)
 	elif braking:
+		nitro_active = false
 		# Brake pedal always slows the car; reverse is a separate gear command.
 		speed = move_toward(speed, 0.0, delta * 36.0)
 	elif reverse_pressed:
+		nitro_active = false
 		# Reverse first brings forward motion to a stop, then moves backward.
 		if speed > 0.0:
 			speed = move_toward(speed, 0.0, delta * 30.0)
 		else:
 			speed = move_toward(speed, -12.0, delta * 7.5)
 	else:
+		nitro_active = false
 		speed = move_toward(speed, 0.0, delta * 1.35)
+	if nitro_active:
+		nitro_energy = maxf(0.0, nitro_energy - delta * 28.0)
+	else:
+		nitro_energy = minf(100.0, nitro_energy + delta * 11.0)
 	var steer_strength := clampf(absf(speed) / 7.0, 0.12, 1.0)
 	car.rotate_y(-steering * delta * (0.18 + steer_strength * 0.72) * (1.0 if speed >= 0.0 else -1.0))
 	var forward := -car.global_transform.basis.z
