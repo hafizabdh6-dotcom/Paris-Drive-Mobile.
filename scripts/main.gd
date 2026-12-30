@@ -816,12 +816,12 @@ func _build_car() -> void:
 			# A steering pivot keeps steering rotation separate from wheel spin.
 			var wheel_pivot := Node3D.new()
 			wheel_pivot.name = "Front wheel steering pivot" if z < 0.0 else "Rear wheel pivot"
-			wheel_pivot.position = Vector3(x,0.52,z)
+			wheel_pivot.position = Vector3(x,0.58,z)
 			car.add_child(wheel_pivot)
 			var wheel := _cylinder(wheel_pivot,0.43,0.28,Vector3.ZERO,black)
 			wheel.rotation.z = PI/2
 			player_wheel_nodes.append(wheel)
-			var hub := _cylinder(wheel_pivot,0.20,0.30,Vector3.ZERO,_mat(Color(0.62,0.64,0.66),0.2,0.85))
+			var hub := _cylinder(wheel_pivot,0.20,0.30,Vector3(signf(x) * 0.145,0.0,0.0),_mat(Color(0.62,0.64,0.66),0.2,0.85))
 			hub.rotation.z = PI/2
 			player_wheel_nodes.append(hub)
 			if z < 0.0:
@@ -857,8 +857,8 @@ func _build_vehicle_lights() -> void:
 	for side in [-1, 1]:
 		var headlamp := SpotLight3D.new()
 		headlamp.name = "Front headlamp"
-		headlamp.position = Vector3(float(side) * 0.68, 0.78, -2.05)
-		headlamp.rotation_degrees = Vector3(-3.0, 0.0, 0.0)
+		headlamp.position = Vector3(float(side) * 0.68, 0.62, -2.28)
+		headlamp.rotation_degrees = Vector3(-2.0, 0.0, 0.0)
 		headlamp.light_color = Color(0.86, 0.92, 1.0)
 		headlamp.light_energy = 0.08
 		headlamp.spot_range = 34.0
