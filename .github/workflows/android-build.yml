@@ -58,7 +58,7 @@ jobs:
           export/android/java_sdk_path = "$JAVA_HOME"
           export/android/debug_keystore = "$HOME/.android/debug.keystore"
           export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
+          export/android/debug_keystore_password = "android"
           EOF
 
       - name: Import project resources
@@ -67,7 +67,7 @@ jobs:
       - name: Export Android APK
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/ParisDrive-Mobile.apk
+          godot --headless --verbose --path . --export-debug "Android" build/ParisDrive-Mobile.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
