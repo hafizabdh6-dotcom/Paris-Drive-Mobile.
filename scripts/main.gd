@@ -278,17 +278,20 @@ func _build_street_details() -> void:
 		_box(self,Vector3(0.72,1.1,0.10),Vector3(sx+1.15,1.2,sz-2.8),_mat(Color(0.10,0.27,0.32),0.32,0.15),"Bus stop information panel")
 
 func _update_traffic_signals(delta: float) -> void:
-	# A repeating 18-second traffic-light cycle: green, amber, then red.
+	# A repeating 18-second cycle. Inactive lamps become visibly dark, not just dim.
 	signal_clock = fposmod(signal_clock + delta, 18.0)
 	var green_active := signal_clock < 9.0
 	var amber_active := signal_clock >= 9.0 and signal_clock < 11.0
 	var red_active := signal_clock >= 11.0
 	if is_instance_valid(signal_red_material):
-		signal_red_material.emission_energy_multiplier = 2.0 if red_active else 0.06
+		signal_red_material.albedo_color = Color(0.9, 0.035, 0.02) if red_active else Color(0.035, 0.008, 0.006)
+		signal_red_material.emission_energy_multiplier = 2.4 if red_active else 0.0
 	if is_instance_valid(signal_amber_material):
-		signal_amber_material.emission_energy_multiplier = 1.8 if amber_active else 0.06
+		signal_amber_material.albedo_color = Color(0.95, 0.48, 0.025) if amber_active else Color(0.035, 0.018, 0.004)
+		signal_amber_material.emission_energy_multiplier = 2.2 if amber_active else 0.0
 	if is_instance_valid(signal_green_material):
-		signal_green_material.emission_energy_multiplier = 2.0 if green_active else 0.06
+		signal_green_material.albedo_color = Color(0.025, 0.72, 0.16) if green_active else Color(0.004, 0.025, 0.008)
+		signal_green_material.emission_energy_multiplier = 2.4 if green_active else 0.0
 
 func _build_landmarks() -> void:
 	var bronze := _mat(Color(0.40,0.29,0.18),0.55,0.65)
