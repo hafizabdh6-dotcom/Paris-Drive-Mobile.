@@ -30,6 +30,8 @@ var sky_material: ProceduralSkyMaterial
 var day_cycle_clock := 240.0
 var time_of_day_label: Label
 var street_lamp_lights: Array[OmniLight3D] = []
+var building_window_materials: Array[StandardMaterial3D] = []
+var shopfront_materials: Array[StandardMaterial3D] = []
 var quality_level := "high"
 var settings_panel: PanelContainer
 var traffic_cars: Array[Node3D] = []
@@ -281,6 +283,12 @@ func _update_day_night(delta: float) -> void:
 	for street_lamp in street_lamp_lights:
 		if is_instance_valid(street_lamp):
 			street_lamp.light_energy = night_factor * 1.65
+	for window_material in building_window_materials:
+		if is_instance_valid(window_material):
+			window_material.emission_energy_multiplier = night_factor * 1.15
+	for shop_material in shopfront_materials:
+		if is_instance_valid(shop_material):
+			shop_material.emission_energy_multiplier = night_factor * 1.65
 	if is_instance_valid(sky_material):
 		sky_material.sky_top_color = Color(0.012, 0.022, 0.065).lerp(Color(0.20, 0.42, 0.72), daylight)
 		sky_material.sky_horizon_color = Color(0.12, 0.14, 0.24).lerp(Color(0.72, 0.78, 0.84), daylight)
@@ -320,13 +328,22 @@ func _build_city() -> void:
 				for col in range(5):
 					var wz := -11.2 + float(col) * 5.6
 					var window_mat := _mat(Color(0.12,0.20,0.27),0.22,0.18)
+					window_mat.emission_enabled = true
+					window_mat.emission = Color(1.0,0.57,0.25)
+					window_mat.emission_energy_multiplier = 0.0
+					building_window_materials.append(window_mat)
 					_box(building, Vector3(0.12,1.85,1.55), Vector3(-float(side)*7.58,float(floor)*3.0,wz), window_mat, "Street-facing window")
 					_box(building, Vector3(0.62,0.12,1.92), Vector3(-float(side)*7.25,float(floor)*3.0-1.0,wz), _mat(Color(0.24,0.24,0.23),0.42,0.55), "Stone balcony")
 					_box(building, Vector3(0.52,0.42,0.055), Vector3(-float(side)*6.98,float(floor)*3.0-0.72,wz), _mat(Color(0.18,0.19,0.18),0.35,0.65), "Balcony rail")
 			# Ground-floor shopfronts add recognisable Paris street detail.
 			for shop in range(3):
 				var shop_z := -10.0 + float(shop) * 10.0
-				_box(building, Vector3(0.14,2.35,3.0), Vector3(-float(side)*7.58,1.35,shop_z), _mat(Color(0.08,0.16,0.20),0.18,0.25), "Shopfront glass")
+				var shop_glass := _mat(Color(0.08,0.16,0.20),0.18,0.25)
+				shop_glass.emission_enabled = true
+				shop_glass.emission = Color(1.0,0.48,0.18)
+				shop_glass.emission_energy_multiplier = 0.0
+				shopfront_materials.append(shop_glass)
+				_box(building, Vector3(0.14,2.35,3.0), Vector3(-float(side)*7.58,1.35,shop_z), shop_glass, "Shopfront glass")
 				_box(building, Vector3(0.55,0.18,3.4), Vector3(-float(side)*7.25,2.65,shop_z), _mat(Color(0.55,0.16,0.08)), "Shop awning")
 			_box(building, Vector3(0.38,h,0.32), Vector3(-float(side)*7.35,h*0.5,14.45), _mat(Color(0.84,0.79,0.70)), "Facade corner trim")
 			_box(building, Vector3(15.3, 0.32, 29.8), Vector3(0, 3.2, 0), _mat(Color(0.86,0.82,0.74)), "Stone cornice")
