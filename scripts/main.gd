@@ -175,7 +175,7 @@ func _process(delta: float) -> void:
 	# Animate the player's visible wheels from actual signed vehicle speed.
 	for player_wheel in player_wheel_nodes:
 		if is_instance_valid(player_wheel):
-			player_wheel.rotate_object_local(Vector3.RIGHT, -speed * delta / 0.43)
+			player_wheel.rotate_object_local(Vector3.UP, -speed * delta / 0.43)
 	# Front wheels visibly follow the steering input, while rear wheels stay straight.
 	for front_wheel in player_front_wheel_nodes:
 		if is_instance_valid(front_wheel):
@@ -813,16 +813,19 @@ func _build_car() -> void:
 	_box(car, Vector3(1.7,0.14,0.55), Vector3(0,0.88,1.9), yellow, "Rear deck")
 	for x in [-1.08,1.08]:
 		for z in [-1.45,1.45]:
-			var wheel := _cylinder(car,0.43,0.28,Vector3(x,0.43,z),black)
+			# A steering pivot keeps steering rotation separate from wheel spin.
+			var wheel_pivot := Node3D.new()
+			wheel_pivot.name = "Front wheel steering pivot" if z < 0.0 else "Rear wheel pivot"
+			wheel_pivot.position = Vector3(x,0.52,z)
+			car.add_child(wheel_pivot)
+			var wheel := _cylinder(wheel_pivot,0.43,0.28,Vector3.ZERO,black)
 			wheel.rotation.z = PI/2
 			player_wheel_nodes.append(wheel)
-			if z < 0.0:
-				player_front_wheel_nodes.append(wheel)
-			var hub := _cylinder(car,0.20,0.30,Vector3(x*1.01,0.43,z),_mat(Color(0.62,0.64,0.66),0.2,0.85))
+			var hub := _cylinder(wheel_pivot,0.20,0.30,Vector3.ZERO,_mat(Color(0.62,0.64,0.66),0.2,0.85))
 			hub.rotation.z = PI/2
 			player_wheel_nodes.append(hub)
 			if z < 0.0:
-				player_front_wheel_nodes.append(hub)
+				player_front_wheel_nodes.append(wheel_pivot)
 	for x in [-0.72,0.72]:
 		_box(car,Vector3(0.48,0.18,0.08),Vector3(x,0.67,-2.27),_mat(Color(0.92,0.96,1.0),0.18), "LED headlight")
 		_box(car,Vector3(0.42,0.15,0.08),Vector3(x,0.67,2.27),_mat(Color(0.8,0.025,0.015)), "Tail light")
