@@ -65,6 +65,7 @@ func _ready() -> void:
 	_build_city()
 	_build_road_markings()
 	_build_road_surface_details()
+	_build_paris_street_signs()
 	_build_street_details()
 	_build_night_lighting()
 	_build_landmarks()
@@ -409,6 +410,38 @@ func _build_road_surface_details() -> void:
 			_box(self, Vector3(0.48, 0.035, 1.55), Vector3(grate_x, 0.006, float(z)), drain_metal, "Roadside storm drain")
 			for bar in range(5):
 				_box(self, Vector3(0.40, 0.018, 0.055), Vector3(grate_x, 0.03, float(z) - 0.58 + float(bar) * 0.29), manhole_inner, "Storm drain slot")
+
+
+func _build_paris_street_signs() -> void:
+	# Blue French street-name plates at the signalized junctions.
+	var sign_blue := _mat(Color(0.025, 0.16, 0.34), 0.48, 0.12)
+	var sign_post := _mat(Color(0.12, 0.14, 0.16), 0.42, 0.72)
+	var street_names := [
+		"RUE DE RIVOLI",
+		"AV. DES CHAMPS-ELYSEES",
+		"BOULEVARD SAINT-GERMAIN",
+		"RUE DE LA PAIX",
+		"AVENUE MONTAIGNE",
+		"QUAI DE SEINE",
+		"AVENUE VICTOR HUGO"
+	]
+	for junction in range(1, 8):
+		var sign_z := -float(junction) * 180.0 + 18.0
+		var street_name: String = street_names[junction - 1]
+		for side in [-1, 1]:
+			var x := float(side) * 9.55
+			_cylinder(self, 0.075, 3.7, Vector3(x, 1.85, sign_z), sign_post)
+			_box(self, Vector3(0.18, 0.72, 3.25), Vector3(x, 4.45, sign_z), sign_blue, "Paris street-name plate")
+			var lettering := Label3D.new()
+			lettering.name = "French street name"
+			lettering.text = street_name
+			lettering.font_size = 32
+			lettering.outline_size = 7
+			lettering.modulate = Color(0.97, 0.98, 1.0)
+			lettering.position = Vector3(x - float(side) * 0.105, 4.45, sign_z)
+			lettering.rotation.y = float(side) * PI * 0.5
+			lettering.pixel_size = 0.0045
+			add_child(lettering)
 
 func _build_street_details() -> void:
 	# Paris-style street furniture and signalized junctions, built from lightweight meshes.
