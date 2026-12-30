@@ -22,6 +22,7 @@ var quality_level := "high"
 var settings_panel: PanelContainer
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
+var traffic_current_speeds: Array[float] = []
 var imported_car_model: Node3D
 var hud_notice: Label
 var collision_cooldown := 0.0
@@ -81,12 +82,36 @@ func _process(delta: float) -> void:
 	notice_timer = maxf(0.0, notice_timer - delta)
 	for i in range(traffic_cars.size()):
 		var npc := traffic_cars[i]
-		npc.position.z -= traffic_speeds[i] * delta
+		var cruise_speed := traffic_speeds[i]
+		var target_speed := cruise_speed
+		var next_signal_z := 0.0
+		var distance_to_signal := INF
+		# Traffic travels toward decreasing Z. Find the next junction ahead.
+		for junction in range(1, 8):
+			var junction_z := -float(junction) * 180.0
+			var stop_line_z := junction_z + 10.0
+			var distance := npc.position.z - stop_line_z
+			if distance > 0.0 and distance < distance_to_signal:
+				distance_to_signal = distance
+				next_signal_z = stop_line_z
+		# Red and amber both require traffic to stop; green allows it through.
+		var signal_is_red_or_amber := signal_clock >= 9.0
+		if distance_to_signal < 100.0 and signal_is_red_or_amber:
+			var safe_braking_distance := (traffic_current_speeds[i] * traffic_current_speeds[i]) / 18.0 + 3.0
+			if distance_to_signal <= safe_braking_distance + 12.0:
+				target_speed = 0.0
+		traffic_current_speeds[i] = move_toward(traffic_current_speeds[i], target_speed, 12.0 * delta)
+		var travel_distance := traffic_current_speeds[i] * delta
+		# Clamp movement at the stop line so a car cannot creep through a red light.
+		if signal_is_red_or_amber and distance_to_signal < 100.0 and target_speed == 0.0:
+			travel_distance = minf(travel_distance, maxf(0.0, distance_to_signal - 0.5))
+		npc.position.z -= travel_distance
 		# Keep traffic flowing ahead and recycle cars after they pass behind.
 		if npc.position.z > car.position.z + 28.0:
 			npc.position.z = car.position.z - randf_range(150.0, 235.0)
 			npc.position.x = -4.7 if randf() < 0.5 else 4.7
 			traffic_speeds[i] = randf_range(8.0, 20.0)
+			traffic_current_speeds[i] = traffic_speeds[i]
 		# A close impact slows the player and briefly displays a warning.
 		if collision_cooldown <= 0.0 and absf(npc.position.z - car.position.z) < 3.8 and absf(npc.position.x - car.position.x) < 2.15:
 			speed = move_toward(speed, 0.0, 42.0)
@@ -462,7 +487,9 @@ func _build_traffic() -> void:
 			_box(npc,Vector3(0.34,0.14,0.06),Vector3(lx,0.72,-2.03),_mat(Color(0.92,0.94,1.0),0.2),"Traffic headlight")
 			_box(npc,Vector3(0.34,0.14,0.06),Vector3(lx,0.72,2.03),_mat(Color(0.82,0.025,0.015)),"Traffic tail light")
 		traffic_cars.append(npc)
-		traffic_speeds.append(randf_range(8.0, 20.0))
+		var initial_traffic_speed := randf_range(8.0, 20.0)
+		traffic_speeds.append(initial_traffic_speed)
+		traffic_current_speeds.append(initial_traffic_speed)
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
