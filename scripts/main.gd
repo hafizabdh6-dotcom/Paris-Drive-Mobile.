@@ -4,6 +4,7 @@ extends Node3D
 # Geometry is generated locally so the APK does not depend on remote assets.
 
 var car: Node3D
+var player_wheel_nodes: Array[Node3D] = []
 var camera: Camera3D
 var speed := 0.0
 var steering := 0.0
@@ -144,6 +145,10 @@ func _process(delta: float) -> void:
 	var forward := -car.global_transform.basis.z
 	car.global_position += forward * speed * delta
 	car.global_position.x = clampf(car.global_position.x, -ROAD_WIDTH * 0.5 + 1.4, ROAD_WIDTH * 0.5 - 1.4)
+	# Animate the player's visible wheels from actual signed vehicle speed.
+	for player_wheel in player_wheel_nodes:
+		if is_instance_valid(player_wheel):
+			player_wheel.rotate_object_local(Vector3.RIGHT, -speed * delta / 0.43)
 	collision_cooldown = maxf(0.0, collision_cooldown - delta)
 	notice_timer = maxf(0.0, notice_timer - delta)
 	for i in range(traffic_cars.size()):
@@ -779,8 +784,10 @@ func _build_car() -> void:
 		for z in [-1.45,1.45]:
 			var wheel := _cylinder(car,0.43,0.28,Vector3(x,0.43,z),black)
 			wheel.rotation.z = PI/2
+			player_wheel_nodes.append(wheel)
 			var hub := _cylinder(car,0.20,0.30,Vector3(x*1.01,0.43,z),_mat(Color(0.62,0.64,0.66),0.2,0.85))
 			hub.rotation.z = PI/2
+			player_wheel_nodes.append(hub)
 	for x in [-0.72,0.72]:
 		_box(car,Vector3(0.48,0.18,0.08),Vector3(x,0.67,-2.27),_mat(Color(0.92,0.96,1.0),0.18), "LED headlight")
 		_box(car,Vector3(0.42,0.15,0.08),Vector3(x,0.67,2.27),_mat(Color(0.8,0.025,0.015)), "Tail light")
