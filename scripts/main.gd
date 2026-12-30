@@ -56,6 +56,8 @@ var signal_amber_material: StandardMaterial3D
 var signal_green_material: StandardMaterial3D
 var pedestrian_red_material: StandardMaterial3D
 var pedestrian_green_material: StandardMaterial3D
+var pedestrians: Array[Dictionary] = []
+var pedestrian_walk_active := false
 var signal_clock := 0.0
 
 const ROAD_WIDTH := 18.0
@@ -69,6 +71,7 @@ func _ready() -> void:
 	_build_road_surface_details()
 	_build_paris_street_signs()
 	_build_pedestrian_signals()
+	_build_pedestrians()
 	_build_street_details()
 	_build_night_lighting()
 	_build_landmarks()
@@ -108,6 +111,7 @@ func _process(delta: float) -> void:
 	if game_paused:
 		return
 	_update_traffic_signals(delta)
+	_update_pedestrians(delta)
 	_update_day_night(delta)
 	var steer_input := float(right_pressed) - float(left_pressed)
 	steering = lerp(steering, steer_input, minf(delta * 4.0, 1.0))
@@ -540,6 +544,114 @@ func _build_street_details() -> void:
 		_box(self,Vector3(2.2,0.12,0.48),Vector3(sx,0.72,sz+1.75),wood,"Bus stop bench")
 		_box(self,Vector3(0.72,1.1,0.10),Vector3(sx+1.15,1.2,sz-2.8),_mat(Color(0.10,0.27,0.32),0.32,0.15),"Bus stop information panel")
 
+func _build_pedestrians() -> void:
+	# One lightweight pedestrian at each crossing; simple geometry keeps mobile cost low.
+	var skin := _mat(Color(0.72, 0.48, 0.34), 0.86, 0.0)
+	var clothes := [
+		_mat(Color(0.12, 0.22, 0.42)),
+		_mat(Color(0.52, 0.12, 0.10)),
+		_mat(Color(0.12, 0.34, 0.24)),
+		_mat(Color(0.42, 0.34, 0.16)),
+		_mat(Color(0.20, 0.20, 0.24)),
+		_mat(Color(0.12, 0.32, 0.42)),
+		_mat(Color(0.42, 0.18, 0.32))
+	]
+	var dark_clothes := _mat(Color(0.055, 0.065, 0.075), 0.9, 0.0)
+	for junction in range(1, 8):
+		var crossing_z := -float(junction) * 180.0 + 5.0
+		var actor := Node3D.new()
+		actor.name = "Paris pedestrian %02d" % junction
+		actor.position = Vector3(-8.0, 0.0, crossing_z)
+		add_child(actor)
+		var outfit: Material = clothes[(junction - 1) % clothes.size()]
+		var torso := MeshInstance3D.new()
+		var torso_mesh := CapsuleMesh.new()
+		torso_mesh.radius = 0.23
+		torso_mesh.height = 0.78
+		torso.mesh = torso_mesh
+		torso.material_override = outfit
+		torso.position.y = 1.02
+		torso.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		actor.add_child(torso)
+		var head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.17
+		head_mesh.height = 0.34
+		head.mesh = head_mesh
+		head.material_override = skin
+		head.position.y = 1.57
+		head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		actor.add_child(head)
+		var left_leg := Node3D.new()
+		left_leg.position = Vector3(-0.12, 0.68, 0.0)
+		actor.add_child(left_leg)
+		var right_leg := Node3D.new()
+		right_leg.position = Vector3(0.12, 0.68, 0.0)
+		actor.add_child(right_leg)
+		for leg in [left_leg, right_leg]:
+			var leg_mesh := MeshInstance3D.new()
+			var capsule := CapsuleMesh.new()
+			capsule.radius = 0.085
+			capsule.height = 0.68
+			leg_mesh.mesh = capsule
+			leg_mesh.material_override = dark_clothes
+			leg_mesh.position.y = -0.32
+			leg_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			leg.add_child(leg_mesh)
+		var left_arm := Node3D.new()
+		left_arm.position = Vector3(-0.28, 1.28, 0.0)
+		actor.add_child(left_arm)
+		var right_arm := Node3D.new()
+		right_arm.position = Vector3(0.28, 1.28, 0.0)
+		actor.add_child(right_arm)
+		for arm in [left_arm, right_arm]:
+			var arm_mesh := MeshInstance3D.new()
+			var arm_capsule := CapsuleMesh.new()
+			arm_capsule.radius = 0.07
+			arm_capsule.height = 0.58
+			arm_mesh.mesh = arm_capsule
+			arm_mesh.material_override = outfit
+			arm_mesh.position.y = -0.25
+			arm_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			arm.add_child(arm_mesh)
+		pedestrians.append({
+			"actor": actor,
+			"left_leg": left_leg,
+			"right_leg": right_leg,
+			"left_arm": left_arm,
+			"right_arm": right_arm,
+			"progress": 0.0,
+			"phase": float(junction) * 0.7
+		})
+
+
+func _update_pedestrians(delta: float) -> void:
+	# Walk only during the pedestrian-green phase; wait at the curb otherwise.
+	for pedestrian in pedestrians:
+		var actor: Node3D = pedestrian["actor"]
+		if not is_instance_valid(actor):
+			continue
+		var progress: float = pedestrian["progress"]
+		if pedestrian_walk_active:
+			progress = minf(1.0, progress + delta / 6.5)
+			pedestrian["progress"] = progress
+			var phase: float = float(pedestrian["phase"]) + progress * 22.0
+			actor.position.x = lerpf(-8.0, 8.0, progress)
+			actor.rotation.y = 0.0
+			var swing := sin(phase) * 0.48 if progress < 1.0 else 0.0
+			(pedestrian["left_leg"] as Node3D).rotation.z = swing
+			(pedestrian["right_leg"] as Node3D).rotation.z = -swing
+			(pedestrian["left_arm"] as Node3D).rotation.z = -swing * 0.72
+			(pedestrian["right_arm"] as Node3D).rotation.z = swing * 0.72
+		else:
+			pedestrian["progress"] = 0.0
+			actor.position.x = -8.0
+			(pedestrian["left_leg"] as Node3D).rotation.z = 0.0
+			(pedestrian["right_leg"] as Node3D).rotation.z = 0.0
+			(pedestrian["left_arm"] as Node3D).rotation.z = 0.0
+			(pedestrian["right_arm"] as Node3D).rotation.z = 0.0
+
+
 func _update_traffic_signals(delta: float) -> void:
 	# A repeating 18-second cycle. Inactive lamps become visibly dark, not just dim.
 	signal_clock = fposmod(signal_clock + delta, 18.0)
@@ -557,6 +669,7 @@ func _update_traffic_signals(delta: float) -> void:
 		signal_green_material.emission_energy_multiplier = 2.4 if green_active else 0.0
 	# Pedestrians may cross only while vehicle traffic has a red light.
 	var pedestrian_can_walk := red_active
+	pedestrian_walk_active = pedestrian_can_walk
 	if is_instance_valid(pedestrian_red_material):
 		pedestrian_red_material.albedo_color = Color(0.85, 0.025, 0.018) if not pedestrian_can_walk else Color(0.035, 0.006, 0.004)
 		pedestrian_red_material.emission_energy_multiplier = 2.2 if not pedestrian_can_walk else 0.0
