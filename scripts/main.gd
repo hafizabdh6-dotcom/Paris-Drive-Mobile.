@@ -17,6 +17,9 @@ var nitro_bar: ProgressBar
 var nitro_label: Label
 var left_pressed := false
 var right_pressed := false
+var touch_action_buttons: Array[Button] = []
+var touch_action_names: Array[String] = []
+var active_touch_actions: Dictionary = {}
 var hud_speed: Label
 var hud_gear: Label
 var speed_bar: ProgressBar
@@ -62,6 +65,31 @@ func _ready() -> void:
 	_build_camera()
 	_build_hud()
 	_apply_quality()
+
+func _input(event: InputEvent) -> void:
+	# Track each physical finger independently instead of relying on mouse emulation.
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.pressed:
+			for i in range(touch_action_buttons.size()):
+				if touch_action_buttons[i].get_global_rect().has_point(touch.position):
+					active_touch_actions[touch.index] = touch_action_names[i]
+					_refresh_touch_actions()
+					get_viewport().set_input_as_handled()
+					break
+		else:
+			if active_touch_actions.has(touch.index):
+				active_touch_actions.erase(touch.index)
+				_refresh_touch_actions()
+				get_viewport().set_input_as_handled()
+
+func _refresh_touch_actions() -> void:
+	throttle = active_touch_actions.values().has("gas")
+	braking = active_touch_actions.values().has("brake")
+	reverse_pressed = active_touch_actions.values().has("reverse")
+	nitro_pressed = active_touch_actions.values().has("nitro")
+	left_pressed = active_touch_actions.values().has("left")
+	right_pressed = active_touch_actions.values().has("right")
 
 func _process(delta: float) -> void:
 	if game_paused:
@@ -705,7 +733,11 @@ func _add_button(parent: Control, caption: String, offset: Vector2, size: Vector
 	b.anchor_bottom = 1.0
 	b.position = offset
 	b.size = size
+	# Raw touch IDs allow multiple mobile controls to be held simultaneously.
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(b)
+	touch_action_buttons.append(b)
+	touch_action_names.append(action)
 	match action:
 		"left":
 			b.button_down.connect(func(): left_pressed = true)
@@ -731,11 +763,8 @@ func _toggle_pause() -> void:
 	if is_instance_valid(pause_button):
 		pause_button.text = "▶ RESUME" if game_paused else "Ⅱ  PAUSE"
 	if game_paused:
-		throttle = false
-		braking = false
-		reverse_pressed = false
-		left_pressed = false
-		right_pressed = false
+		active_touch_actions.clear()
+		_refresh_touch_actions()
 
 func _button_style(color: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
