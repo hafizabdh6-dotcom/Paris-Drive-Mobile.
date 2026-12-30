@@ -16,7 +16,11 @@ var hud_speed: Label
 var touch_controls: CanvasLayer
 var world_environment: WorldEnvironment
 var traffic_cars: Array[Node3D] = []
+var traffic_speeds: Array[float] = []
 var imported_car_model: Node3D
+var hud_notice: Label
+var collision_cooldown := 0.0
+var notice_timer := 0.0
 
 const ROAD_WIDTH := 18.0
 const BLOCK_LENGTH := 42.0
@@ -47,13 +51,28 @@ func _process(delta: float) -> void:
 	var forward := -car.global_transform.basis.z
 	car.global_position += forward * speed * delta
 	car.global_position.x = clampf(car.global_position.x, -ROAD_WIDTH * 0.5 + 1.4, ROAD_WIDTH * 0.5 - 1.4)
-	for npc in traffic_cars:
-		npc.position.z -= 10.0 * delta
-		if npc.position.z < car.position.z - 115.0:
-			npc.position.z = car.position.z + 185.0 + randf_range(0.0, 65.0)
+	collision_cooldown = maxf(0.0, collision_cooldown - delta)
+	notice_timer = maxf(0.0, notice_timer - delta)
+	for i in range(traffic_cars.size()):
+		var npc := traffic_cars[i]
+		npc.position.z -= traffic_speeds[i] * delta
+		# Keep traffic flowing ahead and recycle cars after they pass behind.
+		if npc.position.z > car.position.z + 28.0:
+			npc.position.z = car.position.z - randf_range(150.0, 235.0)
+			npc.position.x = -4.7 if randf() < 0.5 else 4.7
+			traffic_speeds[i] = randf_range(8.0, 20.0)
+		# A close impact slows the player and briefly displays a warning.
+		if collision_cooldown <= 0.0 and absf(npc.position.z - car.position.z) < 3.8 and absf(npc.position.x - car.position.x) < 2.15:
+			speed = move_toward(speed, 0.0, 42.0)
+			collision_cooldown = 1.1
+			notice_timer = 0.9
+			npc.position.z = car.position.z - 95.0
+			npc.position.x = -4.7 if randf() < 0.5 else 4.7
+	if is_instance_valid(hud_notice):
+		hud_notice.visible = notice_timer > 0.0
 	_update_camera(delta)
 	if is_instance_valid(hud_speed):
-		hud_speed.text = "%03d  KM/H" % int(speed * 3.6)
+		hud_speed.text = "%03d  KM/H" % int(absf(speed) * 3.6)
 
 func _mat(color: Color, roughness := 0.8, metallic := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -136,11 +155,20 @@ func _build_city() -> void:
 			add_child(building)
 			_box(building, Vector3(15, h, 29), Vector3(0, h * 0.5, 0), facade, "Haussmann facade")
 			_box(building, Vector3(15.5, 1.4, 29.5), Vector3(0, h + 0.5, 0), _mat(Color(0.22,0.23,0.25)), "Mansard roof")
-			for floor in range(2, int(h / 3.2)):
-				for col in range(3):
-					var wx := -4.8 + float(col) * 4.8
-					_box(building, Vector3(1.45, 1.9, 0.12), Vector3(wx, float(floor) * 3.0, -14.58), _mat(Color(0.17,0.25,0.31),0.25), "Window")
-					_box(building, Vector3(1.8, 0.13, 0.55), Vector3(wx, float(floor) * 3.0 - 1.0, -14.3), _mat(Color(0.25,0.25,0.24),0.45,0.6), "Balcony")
+					# Road-facing facade: windows and balconies face the avenue, not the end wall.
+			for floor in range(1, int(h / 3.2)):
+				for col in range(5):
+					var wz := -11.2 + float(col) * 5.6
+					var window_mat := _mat(Color(0.12,0.20,0.27),0.22,0.18)
+					_box(building, Vector3(0.12,1.85,1.55), Vector3(-float(side)*7.58,float(floor)*3.0,wz), window_mat, "Street-facing window")
+					_box(building, Vector3(0.62,0.12,1.92), Vector3(-float(side)*7.25,float(floor)*3.0-1.0,wz), _mat(Color(0.24,0.24,0.23),0.42,0.55), "Stone balcony")
+					_box(building, Vector3(0.52,0.42,0.055), Vector3(-float(side)*6.98,float(floor)*3.0-0.72,wz), _mat(Color(0.18,0.19,0.18),0.35,0.65), "Balcony rail")
+			# Ground-floor shopfronts add recognisable Paris street detail.
+			for shop in range(3):
+				var shop_z := -10.0 + float(shop) * 10.0
+				_box(building, Vector3(0.14,2.35,3.0), Vector3(-float(side)*7.58,1.35,shop_z), _mat(Color(0.08,0.16,0.20),0.18,0.25), "Shopfront glass")
+				_box(building, Vector3(0.55,0.18,3.4), Vector3(-float(side)*7.25,2.65,shop_z), _mat(Color(0.55,0.16,0.08)), "Shop awning")
+			_box(building, Vector3(0.38,h,0.32), Vector3(-float(side)*7.35,h*0.5,14.45), _mat(Color(0.84,0.79,0.70)), "Facade corner trim")
 			_box(building, Vector3(15.3, 0.32, 29.8), Vector3(0, 3.2, 0), _mat(Color(0.86,0.82,0.74)), "Stone cornice")
 	# Street lamps and trees for visual depth.
 	for z in range(-1400, 0, 34):
@@ -257,10 +285,11 @@ func _build_traffic() -> void:
 			_box(npc,Vector3(0.34,0.14,0.06),Vector3(lx,0.72,-2.03),_mat(Color(0.92,0.94,1.0),0.2),"Traffic headlight")
 			_box(npc,Vector3(0.34,0.14,0.06),Vector3(lx,0.72,2.03),_mat(Color(0.82,0.025,0.015)),"Traffic tail light")
 		traffic_cars.append(npc)
+		traffic_speeds.append(randf_range(8.0, 20.0))
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
-	camera.fov = 72
+	camera.fov = 70
 	camera.position = Vector3(0,5.4,9.8)
 	add_child(camera)
 	camera.look_at(car.global_position + Vector3(0,1.0,-8), Vector3.UP)
@@ -269,6 +298,8 @@ func _build_camera() -> void:
 func _update_camera(delta: float) -> void:
 	var desired := car.global_position + car.global_transform.basis * Vector3(0,5.0,10.5)
 	camera.global_position = camera.global_position.lerp(desired, minf(delta*4.0,1.0))
+	camera.fov = lerpf(camera.fov, 70.0 + clampf(absf(speed) / 44.0, 0.0, 1.0) * 8.0, minf(delta * 2.2, 1.0))
+	car.rotation.z = lerpf(car.rotation.z, -steering * clampf(absf(speed) / 30.0, 0.0, 1.0) * 0.075, minf(delta * 4.0, 1.0))
 	camera.look_at(car.global_position + car.global_transform.basis * Vector3(0,1.0,-8.0), Vector3.UP)
 
 func _build_hud() -> void:
@@ -283,6 +314,15 @@ func _build_hud() -> void:
 	hud_speed.add_theme_color_override("font_color",Color.WHITE)
 	hud_speed.position = Vector2(24,22)
 	root.add_child(hud_speed)
+	hud_notice = Label.new()
+	hud_notice.text = "BRAKE!"
+	hud_notice.visible = false
+	hud_notice.add_theme_font_size_override("font_size", 30)
+	hud_notice.add_theme_color_override("font_color", Color(1.0,0.22,0.12))
+	hud_notice.position = Vector2(0, 112)
+	hud_notice.size = Vector2(260, 48)
+	hud_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(hud_notice)
 	var title := Label.new()
 	title.text = "PARIS  •  DRIVE"
 	title.add_theme_font_size_override("font_size",18)
