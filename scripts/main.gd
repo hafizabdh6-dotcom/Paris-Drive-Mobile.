@@ -24,6 +24,9 @@ var imported_car_model: Node3D
 var hud_notice: Label
 var collision_cooldown := 0.0
 var notice_timer := 0.0
+var game_paused := false
+var pause_button: Button
+var camera_follow_distance := 10.5
 
 const ROAD_WIDTH := 18.0
 const BLOCK_LENGTH := 42.0
@@ -40,6 +43,8 @@ func _ready() -> void:
 	_apply_quality()
 
 func _process(delta: float) -> void:
+	if game_paused:
+		return
 	var steer_input := float(right_pressed) - float(left_pressed)
 	steering = lerp(steering, steer_input, minf(delta * 4.0, 1.0))
 	if throttle:
@@ -302,7 +307,7 @@ func _build_camera() -> void:
 	camera.current = true
 
 func _update_camera(delta: float) -> void:
-	var desired := car.global_position + car.global_transform.basis * Vector3(0,5.0,10.5)
+	var desired := car.global_position + car.global_transform.basis * Vector3(0,5.0,camera_follow_distance)
 	camera.global_position = camera.global_position.lerp(desired, minf(delta*4.0,1.0))
 	camera.fov = lerpf(camera.fov, 70.0 + clampf(absf(speed) / 44.0, 0.0, 1.0) * 8.0, minf(delta * 2.2, 1.0))
 	car.rotation.z = lerpf(car.rotation.z, -steering * clampf(absf(speed) / 30.0, 0.0, 1.0) * 0.075, minf(delta * 4.0, 1.0))
@@ -341,6 +346,32 @@ func _build_hud() -> void:
 	_add_button(root,"BRAKE",Vector2(-202,-112),Vector2(88,78),"brake")
 	_add_button(root,"GAS",Vector2(-104,-112),Vector2(88,78),"gas")
 	_add_settings_menu(root)
+	pause_button = Button.new()
+	pause_button.text = "Ⅱ  PAUSE"
+	pause_button.position = Vector2(24, 104)
+	pause_button.size = Vector2(132, 46)
+	pause_button.add_theme_font_size_override("font_size", 16)
+	pause_button.add_theme_color_override("font_color", Color.WHITE)
+	pause_button.add_theme_stylebox_override("normal", _button_style(Color(0.06,0.08,0.10,0.82)))
+	pause_button.add_theme_stylebox_override("pressed", _button_style(Color(0.85,0.55,0.05,0.95)))
+	pause_button.pressed.connect(_toggle_pause)
+	root.add_child(pause_button)
+	var camera_near := Button.new()
+	camera_near.text = "CAM −"
+	camera_near.position = Vector2(24, 158)
+	camera_near.size = Vector2(88, 42)
+	camera_near.add_theme_font_size_override("font_size", 14)
+	camera_near.add_theme_stylebox_override("normal", _button_style(Color(0.06,0.08,0.10,0.82)))
+	camera_near.pressed.connect(func(): camera_follow_distance = clampf(camera_follow_distance - 1.0, 6.5, 15.5))
+	root.add_child(camera_near)
+	var camera_far := Button.new()
+	camera_far.text = "CAM +"
+	camera_far.position = Vector2(120, 158)
+	camera_far.size = Vector2(88, 42)
+	camera_far.add_theme_font_size_override("font_size", 14)
+	camera_far.add_theme_stylebox_override("normal", _button_style(Color(0.06,0.08,0.10,0.82)))
+	camera_far.pressed.connect(func(): camera_follow_distance = clampf(camera_follow_distance + 1.0, 6.5, 15.5))
+	root.add_child(camera_far)
 
 func _add_button(parent: Control, caption: String, offset: Vector2, size: Vector2, action: String) -> void:
 	var b := Button.new()
@@ -377,6 +408,17 @@ func _add_button(parent: Control, caption: String, offset: Vector2, size: Vector
 		"reverse":
 			b.button_down.connect(func(): reverse_pressed = true)
 			b.button_up.connect(func(): reverse_pressed = false)
+
+func _toggle_pause() -> void:
+	game_paused = not game_paused
+	if is_instance_valid(pause_button):
+		pause_button.text = "▶ RESUME" if game_paused else "Ⅱ  PAUSE"
+	if game_paused:
+		throttle = false
+		braking = false
+		reverse_pressed = false
+		left_pressed = false
+		right_pressed = false
 
 func _button_style(color: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -451,7 +493,7 @@ func _add_settings_menu(root: Control) -> void:
 
 	settings_panel = PanelContainer.new()
 	settings_panel.position = Vector2(-294, 82)
-	settings_panel.size = Vector2(270, 286)
+	settings_panel.size = Vector2(270, 320)
 	settings_panel.anchor_left = 1.0
 	settings_panel.anchor_right = 1.0
 	settings_panel.visible = false
