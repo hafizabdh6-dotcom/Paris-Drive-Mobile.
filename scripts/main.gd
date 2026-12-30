@@ -54,6 +54,8 @@ var indicator_clock := 0.0
 var signal_red_material: StandardMaterial3D
 var signal_amber_material: StandardMaterial3D
 var signal_green_material: StandardMaterial3D
+var pedestrian_red_material: StandardMaterial3D
+var pedestrian_green_material: StandardMaterial3D
 var signal_clock := 0.0
 
 const ROAD_WIDTH := 18.0
@@ -66,6 +68,7 @@ func _ready() -> void:
 	_build_road_markings()
 	_build_road_surface_details()
 	_build_paris_street_signs()
+	_build_pedestrian_signals()
 	_build_street_details()
 	_build_night_lighting()
 	_build_landmarks()
@@ -443,6 +446,43 @@ func _build_paris_street_signs() -> void:
 			lettering.pixel_size = 0.0045
 			add_child(lettering)
 
+func _build_pedestrian_signals() -> void:
+	# Compact pedestrian crossing indicators on both pavements at every junction.
+	pedestrian_red_material = _mat(Color(0.85, 0.025, 0.018), 0.3, 0.0)
+	pedestrian_red_material.emission_enabled = true
+	pedestrian_red_material.emission = Color(1.0, 0.015, 0.008)
+	pedestrian_red_material.emission_energy_multiplier = 2.2
+	pedestrian_green_material = _mat(Color(0.015, 0.72, 0.12), 0.3, 0.0)
+	pedestrian_green_material.emission_enabled = true
+	pedestrian_green_material.emission = Color(0.01, 1.0, 0.08)
+	pedestrian_green_material.emission_energy_multiplier = 0.0
+	var pole_material := _mat(Color(0.10, 0.12, 0.13), 0.38, 0.68)
+	var housing_material := _mat(Color(0.035, 0.045, 0.05), 0.34, 0.28)
+	for junction in range(1, 8):
+		var crossing_z := -float(junction) * 180.0 + 5.0
+		for side in [-1, 1]:
+			var x := float(side) * 9.45
+			_cylinder(self, 0.065, 2.65, Vector3(x, 1.32, crossing_z), pole_material)
+			_box(self, Vector3(0.42, 0.82, 0.28), Vector3(x, 2.95, crossing_z), housing_material, "Pedestrian crossing signal")
+			var red_lamp := MeshInstance3D.new()
+			var red_mesh := SphereMesh.new()
+			red_mesh.radius = 0.105
+			red_mesh.height = 0.21
+			red_lamp.mesh = red_mesh
+			red_lamp.material_override = pedestrian_red_material
+			red_lamp.position = Vector3(x, 3.12, crossing_z + 0.155)
+			add_child(red_lamp)
+			var green_lamp := MeshInstance3D.new()
+			var green_mesh := SphereMesh.new()
+			green_mesh.radius = 0.105
+			green_mesh.height = 0.21
+			green_lamp.mesh = green_mesh
+			green_lamp.material_override = pedestrian_green_material
+			green_lamp.position = Vector3(x, 2.78, crossing_z + 0.155)
+			add_child(green_lamp)
+			_box(self, Vector3(0.52, 0.08, 0.48), Vector3(x, 0.12, crossing_z), pole_material, "Pedestrian signal base")
+
+
 func _build_street_details() -> void:
 	# Paris-style street furniture and signalized junctions, built from lightweight meshes.
 	var iron := _mat(Color(0.075,0.085,0.09),0.38,0.72)
@@ -515,6 +555,14 @@ func _update_traffic_signals(delta: float) -> void:
 	if is_instance_valid(signal_green_material):
 		signal_green_material.albedo_color = Color(0.025, 0.72, 0.16) if green_active else Color(0.004, 0.025, 0.008)
 		signal_green_material.emission_energy_multiplier = 2.4 if green_active else 0.0
+	# Pedestrians may cross only while vehicle traffic has a red light.
+	var pedestrian_can_walk := red_active
+	if is_instance_valid(pedestrian_red_material):
+		pedestrian_red_material.albedo_color = Color(0.85, 0.025, 0.018) if not pedestrian_can_walk else Color(0.035, 0.006, 0.004)
+		pedestrian_red_material.emission_energy_multiplier = 2.2 if not pedestrian_can_walk else 0.0
+	if is_instance_valid(pedestrian_green_material):
+		pedestrian_green_material.albedo_color = Color(0.015, 0.72, 0.12) if pedestrian_can_walk else Color(0.004, 0.025, 0.008)
+		pedestrian_green_material.emission_energy_multiplier = 2.4 if pedestrian_can_walk else 0.0
 
 func _build_night_lighting() -> void:
 	# Sparse, low-cost warm street lighting: fixtures switch on smoothly after sunset.
