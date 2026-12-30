@@ -791,57 +791,97 @@ func _build_car() -> void:
 	car = Node3D.new()
 	car.position = Vector3.ZERO
 	add_child(car)
-	# Use the same procedural chassis that owns the wheel pivots and lamps.
-	# The imported GLB returned early and left the animated wheel/light nodes
-	# positioned against a different model scale, causing the reported defects.
-	var yellow := _mat(Color(1.0,0.72,0.015),0.24,0.72)
-	var black := _mat(Color(0.035,0.04,0.045),0.25,0.35)
-	var glass := _mat(Color(0.055,0.12,0.16,0.88),0.12,0.5)
-	_box(car, Vector3(2.15,0.52,4.5), Vector3(0,0.62,0), yellow, "Lamborghini body")
-	_box(car, Vector3(1.72,0.65,1.85), Vector3(0,1.15,0.15), black, "Roof")
-	_box(car, Vector3(1.58,0.48,1.55), Vector3(0,1.2,-0.02), glass, "Windshield")
-	_box(car, Vector3(1.7,0.12,0.6), Vector3(0,0.88,-1.75), yellow, "Front hood")
-	_box(car, Vector3(1.7,0.14,0.55), Vector3(0,0.88,1.9), yellow, "Rear deck")
+	# Low, wide wedge-shaped supercar silhouette inspired by modern Italian exotics.
+	# Keep the wheel pivots and light mounting coordinates stable for animation.
+	var yellow := _mat(Color(1.0,0.70,0.008),0.20,0.78)
+	var yellow_dark := _mat(Color(0.72,0.40,0.005),0.24,0.68)
+	var black := _mat(Color(0.018,0.024,0.030),0.22,0.42)
+	var carbon := _mat(Color(0.028,0.035,0.042),0.34,0.62)
+	var glass := _mat(Color(0.018,0.055,0.078),0.10,0.58)
+	var trim := _mat(Color(0.38,0.41,0.44),0.22,0.86)
+	var led := _mat(Color(0.78,0.90,1.0),0.16,0.18)
+	# Main low chassis and sculpted wedge nose / rear shoulders.
+	_box(car,Vector3(2.08,0.38,4.55),Vector3(0,0.57,0),yellow,"Low sculpted supercar chassis")
+	var nose := _box(car,Vector3(1.94,0.22,1.28),Vector3(0,0.76,-1.62),yellow,"Sharp sloping front nose")
+	nose.rotation.x = -0.075
+	var rear_deck := _box(car,Vector3(1.98,0.24,1.02),Vector3(0,0.78,1.70),yellow,"Wide rear engine deck")
+	rear_deck.rotation.x = 0.045
+	_box(car,Vector3(2.12,0.15,0.32),Vector3(0,0.39,-2.17),carbon,"Front carbon splitter")
+	_box(car,Vector3(2.14,0.18,0.38),Vector3(0,0.39,2.15),carbon,"Rear diffuser")
+	# Narrow cockpit with a low roof and sharply raked glass.
+	var cabin := _box(car,Vector3(1.58,0.48,1.78),Vector3(0,1.02,0.08),yellow_dark,"Low angular cockpit")
+	cabin.rotation.x = 0.015
+	var roof := _box(car,Vector3(1.40,0.12,0.92),Vector3(0,1.31,0.10),black,"Gloss black low roof")
+	roof.rotation.x = 0.015
+	var windshield := _box(car,Vector3(1.48,0.085,0.88),Vector3(0,1.13,-0.79),glass,"Raked front windscreen")
+	windshield.rotation.x = -0.48
+	var rear_window := _box(car,Vector3(1.38,0.075,0.72),Vector3(0,1.13,0.99),glass,"Sloped rear glass")
+	rear_window.rotation.x = 0.52
+	# Side glazing, deep air channels and angular door sculpting.
+	for side in [-1,1]:
+		var side_sign := float(side)
+		_box(car,Vector3(0.055,0.30,0.82),Vector3(side_sign*0.805,1.12,-0.02),glass,"Dark side window")
+		var window_divider := _box(car,Vector3(0.075,0.34,0.10),Vector3(side_sign*0.84,1.10,0.37),black,"Side window divider")
+		window_divider.rotation.x = -0.10
+		var mirror_stem := _box(car,Vector3(0.08,0.12,0.24),Vector3(side_sign*0.88,1.05,-0.63),carbon,"Mirror stem")
+		mirror_stem.rotation.y = side_sign*0.20
+		var mirror := _box(car,Vector3(0.28,0.15,0.34),Vector3(side_sign*1.02,1.10,-0.70),yellow,"Sharp side mirror")
+		mirror.rotation.y = side_sign*0.20
+		_box(car,Vector3(0.13,0.19,2.55),Vector3(side_sign*1.04,0.43,0.04),carbon,"Deep carbon side skirt")
+		var door_line := _box(car,Vector3(0.025,0.28,1.18),Vector3(side_sign*1.047,0.68,0.35),yellow_dark,"Angular door crease")
+		door_line.rotation.x = -0.06
+		_box(car,Vector3(0.055,0.22,0.72),Vector3(side_sign*1.055,0.78,1.14),black,"Rear side air intake")
+		_box(car,Vector3(0.08,0.10,0.50),Vector3(side_sign*1.06,0.66,1.48),yellow_dark,"Rear fender blade")
+	# Broad angular wheel arches visually frame the four animated wheels.
+	for side in [-1,1]:
+		for wheel_z in [-1.45,1.45]:
+			var arch := _box(car,Vector3(0.16,0.20,1.02),Vector3(float(side)*1.02,0.82,wheel_z),yellow,"Raised angular wheel arch")
+			arch.rotation.x = 0.0
+	# Wheel pivots are deliberately kept at the proven ride height.
+	var tire := _mat(Color(0.012,0.015,0.019),0.82,0.02)
+	var rim := _mat(Color(0.58,0.61,0.65),0.18,0.92)
 	for x in [-1.08,1.08]:
 		for z in [-1.45,1.45]:
-			# A steering pivot keeps steering rotation separate from wheel spin.
 			var wheel_pivot := Node3D.new()
 			wheel_pivot.name = "Front wheel steering pivot" if z < 0.0 else "Rear wheel pivot"
 			wheel_pivot.position = Vector3(x,0.64,z)
 			car.add_child(wheel_pivot)
-			var wheel := _cylinder(wheel_pivot,0.43,0.28,Vector3.ZERO,black)
+			var wheel := _cylinder(wheel_pivot,0.43,0.28,Vector3.ZERO,tire)
 			wheel.rotation.z = PI/2
 			player_wheel_nodes.append(wheel)
-			var hub := _cylinder(wheel_pivot,0.20,0.30,Vector3(signf(x) * 0.145,0.0,0.0),_mat(Color(0.62,0.64,0.66),0.2,0.85))
+			var hub := _cylinder(wheel_pivot,0.205,0.30,Vector3(signf(x)*0.145,0.0,0.0),rim)
 			hub.rotation.z = PI/2
 			player_wheel_nodes.append(hub)
+			# Five visible metallic spokes on each wheel face.
+			for spoke_index in range(5):
+				var spoke := _box(wheel_pivot,Vector3(0.045,0.30,0.045),Vector3(signf(x)*0.158,0.0,0.0),trim,"Alloy wheel spoke")
+				spoke.rotation.x = float(spoke_index)*TAU/5.0
 			if z < 0.0:
 				player_front_wheel_nodes.append(wheel_pivot)
-	for x in [-0.72,0.72]:
-		_box(car,Vector3(0.48,0.18,0.08),Vector3(x,0.67,-2.27),_mat(Color(0.92,0.96,1.0),0.18), "LED headlight")
-		_box(car,Vector3(0.42,0.15,0.08),Vector3(x,0.67,2.27),_mat(Color(0.8,0.025,0.015)), "Tail light")
-	_box(car,Vector3(2.0,0.10,0.25),Vector3(0,1.02,2.25),black,"Rear spoiler")
-	# Lower aerodynamic details, side skirts, mirrors and vents.
-	_box(car,Vector3(2.22,0.16,0.34),Vector3(0,0.39,-2.18),black,"Front splitter")
-	_box(car,Vector3(2.18,0.22,0.32),Vector3(0,0.39,2.18),black,"Rear diffuser")
+	# Signature-inspired Y-shaped LED graphics and crisp front fascia.
 	for side in [-1,1]:
-		_box(car,Vector3(0.12,0.20,2.65),Vector3(float(side)*1.08,0.43,0.05),black,"Side skirt")
-		var mirror := _box(car,Vector3(0.30,0.16,0.38),Vector3(float(side)*1.13,1.18,-0.72),yellow,"Side mirror")
-		mirror.rotation.y = float(side) * 0.18
-		_box(car,Vector3(0.07,0.26,0.62),Vector3(float(side)*0.91,1.12,0.25),black,"Window pillar")
-		_box(car,Vector3(0.06,0.28,0.58),Vector3(float(side)*1.02,0.88,0.95),black,"Air intake")
-	var front_glass := _box(car,Vector3(1.55,0.10,1.18),Vector3(0,1.48,-0.72),glass,"Sloped windshield")
-	front_glass.rotation.x = -0.42
-	var rear_glass := _box(car,Vector3(1.48,0.10,0.86),Vector3(0,1.47,1.02),glass,"Rear glass")
-	rear_glass.rotation.x = 0.48
-	for x in [-0.72,0.72]:
-		_box(car,Vector3(0.16,0.10,0.34),Vector3(x,0.48,2.28),black,"Exhaust")
-		_box(car,Vector3(0.50,0.08,0.14),Vector3(x,0.69,-2.30),_mat(Color(0.78,0.88,1.0),0.16,0.2),"LED light strip")
+		var head_base := _box(car,Vector3(0.48,0.10,0.07),Vector3(float(side)*0.70,0.76,-2.23),black,"Inset headlamp housing")
+		head_base.rotation.y = -float(side)*0.12
+		var led_outer := _box(car,Vector3(0.36,0.045,0.055),Vector3(float(side)*0.70,0.79,-2.25),led,"Angular LED headlight")
+		led_outer.rotation.y = -float(side)*0.20
+		var led_branch := _box(car,Vector3(0.055,0.045,0.22),Vector3(float(side)*0.84,0.79,-2.17),led,"Y split headlight signature")
+		led_branch.rotation.y = float(side)*0.48
+		_box(car,Vector3(0.38,0.12,0.06),Vector3(float(side)*0.72,0.67,2.28),_mat(Color(0.62,0.015,0.008),0.18,0.1),"Slim rear LED lamp")
+		_box(car,Vector3(0.48,0.12,0.16),Vector3(float(side)*0.72,0.48,2.28),black,"Rear exhaust surround")
+	_box(car,Vector3(0.82,0.16,0.07),Vector3(0,0.64,-2.28),black,"Front central grille")
+	_box(car,Vector3(0.68,0.07,0.08),Vector3(0,0.70,-2.33),trim,"Front grille accent")
+	# Rear honeycomb-style vents, twin exhausts and a raised performance wing.
 	for side in [-1,1]:
-		_box(car,Vector3(0.025,0.34,1.20),Vector3(float(side)*1.09,0.70,0.32),black,"Door seam")
-		_box(car,Vector3(0.05,0.08,0.52),Vector3(float(side)*1.10,0.83,1.38),black,"Rear vent")
-
-
+		_box(car,Vector3(0.42,0.08,0.22),Vector3(float(side)*0.48,0.88,1.98),carbon,"Rear engine vent")
+		var exhaust := _cylinder(car,0.12,0.18,Vector3(float(side)*0.70,0.52,2.30),trim)
+		exhaust.rotation.x = PI/2
+		var wing_support := _box(car,Vector3(0.07,0.30,0.08),Vector3(float(side)*0.72,1.00,1.92),carbon,"Rear wing support")
+		wing_support.rotation.x = -0.10
+	_box(car,Vector3(1.92,0.10,0.30),Vector3(0,1.16,1.98),black,"Wide aerodynamic rear wing")
+	_box(car,Vector3(1.98,0.055,0.34),Vector3(0,1.22,1.98),yellow_dark,"Rear wing upper blade")
+	# Side mirrors and body details remain within the car's visual envelope.
+	for side in [-1,1]:
+		_box(car,Vector3(0.05,0.08,0.44),Vector3(float(side)*1.07,0.86,0.92),black,"Side cooling vent")
 
 func _build_vehicle_lights() -> void:
 	# Low-cost vehicle lighting: forward beams and responsive rear brake lamps.
