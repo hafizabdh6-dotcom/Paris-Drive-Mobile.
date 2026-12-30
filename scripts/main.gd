@@ -29,6 +29,7 @@ var sun_light: DirectionalLight3D
 var sky_material: ProceduralSkyMaterial
 var day_cycle_clock := 240.0
 var time_of_day_label: Label
+var street_lamp_lights: Array[OmniLight3D] = []
 var quality_level := "high"
 var settings_panel: PanelContainer
 var traffic_cars: Array[Node3D] = []
@@ -61,6 +62,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_city()
 	_build_street_details()
+	_build_night_lighting()
 	_build_landmarks()
 	_build_car()
 	_build_vehicle_lights()
@@ -275,6 +277,10 @@ func _update_day_night(delta: float) -> void:
 		env.ambient_light_energy = lerpf(0.28, 0.72, daylight)
 		env.fog_light_color = Color(0.075, 0.10, 0.17).lerp(Color(0.66, 0.73, 0.79), daylight)
 		env.tonemap_exposure = lerpf(0.82, 1.15, daylight)
+	var night_factor := 1.0 - daylight
+	for street_lamp in street_lamp_lights:
+		if is_instance_valid(street_lamp):
+			street_lamp.light_energy = night_factor * 1.65
 	if is_instance_valid(sky_material):
 		sky_material.sky_top_color = Color(0.012, 0.022, 0.065).lerp(Color(0.20, 0.42, 0.72), daylight)
 		sky_material.sky_horizon_color = Color(0.12, 0.14, 0.24).lerp(Color(0.72, 0.78, 0.84), daylight)
@@ -407,6 +413,33 @@ func _update_traffic_signals(delta: float) -> void:
 	if is_instance_valid(signal_green_material):
 		signal_green_material.albedo_color = Color(0.025, 0.72, 0.16) if green_active else Color(0.004, 0.025, 0.008)
 		signal_green_material.emission_energy_multiplier = 2.4 if green_active else 0.0
+
+func _build_night_lighting() -> void:
+	# Sparse, low-cost warm street lighting: fixtures switch on smoothly after sunset.
+	var lamp_metal := _mat(Color(0.10,0.11,0.12),0.34,0.62)
+	var lamp_glass := StandardMaterial3D.new()
+	lamp_glass.albedo_color = Color(1.0,0.72,0.36)
+	lamp_glass.emission_enabled = true
+	lamp_glass.emission = Color(1.0,0.58,0.24)
+	lamp_glass.emission_energy_multiplier = 0.0
+	for z in range(-1360, 0, 102):
+		for side in [-1,1]:
+			var x := float(side) * 9.8
+			var fixture := Node3D.new()
+			fixture.position = Vector3(x,5.25,float(z))
+			add_child(fixture)
+			_box(fixture,Vector3(0.12,0.12,0.72),Vector3(-float(side)*0.38,0.0,0.0),lamp_metal,"Street lamp arm")
+			var bulb := _box(fixture,Vector3(0.34,0.10,0.48),Vector3(-float(side)*0.72,-0.08,0.0),lamp_glass,"Warm street lamp")
+			var glow := OmniLight3D.new()
+			glow.name = "Paris street light"
+			glow.position = Vector3(-float(side)*0.72,-0.18,0.0)
+			glow.light_color = Color(1.0,0.68,0.38)
+			glow.light_energy = 0.0
+			glow.omni_range = 12.0
+			glow.shadow_enabled = false
+			fixture.add_child(glow)
+			street_lamp_lights.append(glow)
+	_update_day_night(0.0)
 
 func _build_landmarks() -> void:
 	var bronze := _mat(Color(0.40,0.29,0.18),0.55,0.65)
