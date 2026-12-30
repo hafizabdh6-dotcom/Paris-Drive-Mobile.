@@ -362,7 +362,7 @@ func _build_hud() -> void:
 	camera_near.size = Vector2(88, 42)
 	camera_near.add_theme_font_size_override("font_size", 14)
 	camera_near.add_theme_stylebox_override("normal", _button_style(Color(0.06,0.08,0.10,0.82)))
-	camera_near.pressed.connect(func(): camera_follow_distance = clampf(camera_follow_distance - 1.0, 6.5, 15.5))
+	camera_near.pressed.connect(func(): camera_follow_distance = clampf(camera_follow_distance - 1.0, 6.5, 15.5); _save_settings())
 	root.add_child(camera_near)
 	var camera_far := Button.new()
 	camera_far.text = "CAM +"
@@ -370,7 +370,7 @@ func _build_hud() -> void:
 	camera_far.size = Vector2(88, 42)
 	camera_far.add_theme_font_size_override("font_size", 14)
 	camera_far.add_theme_stylebox_override("normal", _button_style(Color(0.06,0.08,0.10,0.82)))
-	camera_far.pressed.connect(func(): camera_follow_distance = clampf(camera_follow_distance + 1.0, 6.5, 15.5))
+	camera_far.pressed.connect(func(): camera_follow_distance = clampf(camera_follow_distance + 1.0, 6.5, 15.5); _save_settings())
 	root.add_child(camera_far)
 
 func _add_button(parent: Control, caption: String, offset: Vector2, size: Vector2, action: String) -> void:
