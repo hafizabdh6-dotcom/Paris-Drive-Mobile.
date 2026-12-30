@@ -40,6 +40,7 @@ func _ready() -> void:
 	_load_settings()
 	_build_environment()
 	_build_city()
+	_build_street_details()
 	_build_landmarks()
 	_build_car()
 	_build_vehicle_lights()
@@ -212,6 +213,64 @@ func _build_city() -> void:
 			var trunk := _cylinder(self, 0.22, 2.5, Vector3(float(side)*12.0,1.25,float(z)), _mat(Color(0.28,0.18,0.12)))
 			var crown := _cylinder(self, 1.35, 2.5, Vector3(float(side)*12.0,3.1,float(z)), _mat(Color(0.13,0.32,0.19)))
 			crown.scale = Vector3(1.0,1.0,1.0)
+
+
+func _build_street_details() -> void:
+	# Paris-style street furniture and signalized junctions, built from lightweight meshes.
+	var iron := _mat(Color(0.075,0.085,0.09),0.38,0.72)
+	var stone := _mat(Color(0.58,0.55,0.49),0.82,0.0)
+	var wood := _mat(Color(0.34,0.19,0.10),0.72,0.0)
+	var glass := _mat(Color(0.22,0.36,0.40,0.38),0.16,0.22)
+	var red_glow := _mat(Color(0.9,0.035,0.02),0.28,0.0)
+	red_glow.emission_enabled = true
+	red_glow.emission = Color(1.0,0.025,0.01)
+	red_glow.emission_energy_multiplier = 1.4
+	var amber_glow := _mat(Color(0.95,0.48,0.025),0.28,0.0)
+	amber_glow.emission_enabled = true
+	amber_glow.emission = Color(1.0,0.32,0.01)
+	amber_glow.emission_energy_multiplier = 1.2
+	var green_glow := _mat(Color(0.025,0.72,0.16),0.28,0.0)
+	green_glow.emission_enabled = true
+	green_glow.emission = Color(0.01,1.0,0.12)
+	green_glow.emission_energy_multiplier = 1.2
+
+	# Distinctive Parisian black-green traffic signals at major crossings.
+	for junction in range(1,8):
+		var z := -float(junction) * 180.0
+		for side in [-1,1]:
+			var x := float(side) * 8.15
+			_cylinder(self,0.075,4.4,Vector3(x,2.2,z),iron)
+			_box(self,Vector3(0.42,1.12,0.34),Vector3(x,4.75,z),iron,"Traffic signal housing")
+			_box(self,Vector3(0.20,0.20,0.055),Vector3(x,5.08,z+0.19),red_glow,"Red traffic signal")
+			_box(self,Vector3(0.20,0.20,0.055),Vector3(x,4.76,z+0.19),amber_glow,"Amber traffic signal")
+			_box(self,Vector3(0.20,0.20,0.055),Vector3(x,4.44,z+0.19),green_glow,"Green traffic signal")
+			_box(self,Vector3(0.55,0.07,0.42),Vector3(x,0.12,z),stone,"Signal pole base")
+
+	# Stone bollards, benches and compact glass bus shelters along the pavements.
+	for i in range(1,25):
+		var z := -float(i) * 52.0
+		for side in [-1,1]:
+			var x := float(side) * 9.65
+			_cylinder(self,0.13,0.95,Vector3(x,0.48,z),iron)
+			_cylinder(self,0.17,0.12,Vector3(x,0.96,z),stone)
+		if i % 3 == 0:
+			for side in [-1,1]:
+				var bx := float(side) * 11.1
+				_box(self,Vector3(1.9,0.13,0.48),Vector3(bx,0.62,z-8.0),wood,"Paris pavement bench")
+				for leg_x in [-0.72,0.72]:
+					_box(self,Vector3(0.10,0.58,0.12),Vector3(bx+leg_x,0.31,z-8.0),iron,"Bench leg")
+				_box(self,Vector3(1.9,0.48,0.12),Vector3(bx,0.91,z-8.22),wood,"Bench backrest")
+
+	for shelter_index in range(3):
+		var sz := -float(shelter_index+1) * 360.0 - 55.0
+		var sx := 11.4 if shelter_index % 2 == 0 else -11.4
+		_box(self,Vector3(3.2,0.12,5.4),Vector3(sx,2.65,sz),iron,"Bus shelter roof")
+		for post_x in [-1.48,1.48]:
+			for post_z in [-2.5,2.5]:
+				_box(self,Vector3(0.09,2.55,0.09),Vector3(sx+post_x,1.32,sz+post_z),iron,"Bus shelter frame")
+		_box(self,Vector3(0.06,2.2,4.8),Vector3(sx-1.48,1.35,sz),glass,"Bus shelter glass")
+		_box(self,Vector3(2.2,0.12,0.48),Vector3(sx,0.72,sz+1.75),wood,"Bus stop bench")
+		_box(self,Vector3(0.72,1.1,0.10),Vector3(sx+1.15,1.2,sz-2.8),_mat(Color(0.10,0.27,0.32),0.32,0.15),"Bus stop information panel")
 
 func _build_landmarks() -> void:
 	var bronze := _mat(Color(0.40,0.29,0.18),0.55,0.65)
