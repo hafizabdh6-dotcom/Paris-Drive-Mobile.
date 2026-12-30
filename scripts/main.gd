@@ -27,6 +27,7 @@ var notice_timer := 0.0
 var game_paused := false
 var pause_button: Button
 var camera_follow_distance := 10.5
+var rear_lights: Array[OmniLight3D] = []
 
 const ROAD_WIDTH := 18.0
 const BLOCK_LENGTH := 42.0
@@ -37,6 +38,7 @@ func _ready() -> void:
 	_build_city()
 	_build_landmarks()
 	_build_car()
+	_build_vehicle_lights()
 	_build_traffic()
 	_build_camera()
 	_build_hud()
@@ -80,6 +82,8 @@ func _process(delta: float) -> void:
 			npc.position.x = -4.7 if randf() < 0.5 else 4.7
 	if is_instance_valid(hud_notice):
 		hud_notice.visible = notice_timer > 0.0
+	for rear_light in rear_lights:
+		rear_light.light_energy = 2.2 if braking or reverse_pressed else 0.35
 	_update_camera(delta)
 	if is_instance_valid(hud_speed):
 		hud_speed.text = "%03d  KM/H" % int(absf(speed) * 3.6)
@@ -276,6 +280,44 @@ func _build_car() -> void:
 		_box(car,Vector3(0.025,0.34,1.20),Vector3(float(side)*1.09,0.70,0.32),black,"Door seam")
 		_box(car,Vector3(0.05,0.08,0.52),Vector3(float(side)*1.10,0.83,1.38),black,"Rear vent")
 
+
+
+func _build_vehicle_lights() -> void:
+	# Low-cost vehicle lighting: forward beams and responsive rear brake lamps.
+	for side in [-1, 1]:
+		var headlamp := SpotLight3D.new()
+		headlamp.name = "Front headlamp"
+		headlamp.position = Vector3(float(side) * 0.68, 0.78, -2.05)
+		headlamp.rotation_degrees = Vector3(-3.0, 0.0, 0.0)
+		headlamp.light_color = Color(0.86, 0.92, 1.0)
+		headlamp.light_energy = 1.25
+		headlamp.spot_range = 34.0
+		headlamp.spot_angle = 27.0
+		headlamp.shadow_enabled = false
+		car.add_child(headlamp)
+
+		var lens := MeshInstance3D.new()
+		var lens_mesh := BoxMesh.new()
+		lens_mesh.size = Vector3(0.42, 0.16, 0.07)
+		lens.mesh = lens_mesh
+		var lens_material := StandardMaterial3D.new()
+		lens_material.albedo_color = Color(0.72, 0.018, 0.012)
+		lens_material.emission_enabled = true
+		lens_material.emission = Color(0.8, 0.015, 0.008)
+		lens_material.emission_energy_multiplier = 0.55
+		lens.material_override = lens_material
+		lens.position = Vector3(float(side) * 0.72, 0.70, 2.22)
+		car.add_child(lens)
+
+		var rear_light := OmniLight3D.new()
+		rear_light.name = "Brake light"
+		rear_light.position = Vector3(float(side) * 0.72, 0.72, 2.28)
+		rear_light.light_color = Color(1.0, 0.025, 0.012)
+		rear_light.light_energy = 0.35
+		rear_light.omni_range = 7.0
+		rear_light.shadow_enabled = false
+		car.add_child(rear_light)
+		rear_lights.append(rear_light)
 
 func _build_traffic() -> void:
 	var colors := [Color(0.78,0.08,0.045), Color(0.12,0.22,0.32), Color(0.82,0.82,0.78), Color(0.12,0.13,0.14), Color(0.72,0.55,0.16)]
