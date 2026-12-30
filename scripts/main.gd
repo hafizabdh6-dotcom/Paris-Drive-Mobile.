@@ -226,7 +226,7 @@ func _build_street_details() -> void:
 	var stone := _mat(Color(0.58,0.55,0.49),0.82,0.0)
 	var wood := _mat(Color(0.34,0.19,0.10),0.72,0.0)
 	var glass := _mat(Color(0.22,0.36,0.40,0.38),0.16,0.22)
-	 signal_red_material := _mat(Color(0.9,0.035,0.02),0.28,0.0)
+	signal_red_material := _mat(Color(0.9,0.035,0.02),0.28,0.0)
 	signal_red_material.emission_enabled = true
 	signal_red_material.emission = Color(1.0,0.025,0.01)
 	signal_red_material.emission_energy_multiplier = 0.08
