@@ -34,6 +34,9 @@ var camera_follow_distance := 10.5
 var rear_lights: Array[OmniLight3D] = []
 var rear_lens_materials: Array[StandardMaterial3D] = []
 var reverse_lights: Array[OmniLight3D] = []
+var indicator_materials: Array[StandardMaterial3D] = []
+var indicator_lights: Array[OmniLight3D] = []
+var indicator_clock := 0.0
 var signal_red_material: StandardMaterial3D
 var signal_amber_material: StandardMaterial3D
 var signal_green_material: StandardMaterial3D
@@ -134,6 +137,7 @@ func _process(delta: float) -> void:
 		lens_material.emission_energy_multiplier = 2.0 if brake_lamps_on else (1.15 if actually_reversing else 0.8)
 	for reverse_light in reverse_lights:
 		reverse_light.light_energy = 2.4 if actually_reversing else 0.0
+	_update_vehicle_indicators(delta)
 	_update_camera(delta)
 	if is_instance_valid(hud_speed):
 		hud_speed.text = "%03d" % int(absf(speed) * 3.6)
@@ -472,6 +476,41 @@ func _build_vehicle_lights() -> void:
 		reverse_light.shadow_enabled = false
 		car.add_child(reverse_light)
 		reverse_lights.append(reverse_light)
+
+		# Amber front and rear indicators, triggered by steering input.
+		var indicator_material := StandardMaterial3D.new()
+		indicator_material.albedo_color = Color(0.22, 0.075, 0.008)
+		indicator_material.emission_enabled = true
+		indicator_material.emission = Color(1.0, 0.28, 0.015)
+		indicator_material.emission_energy_multiplier = 0.0
+		indicator_materials.append(indicator_material)
+		for lamp_z in [-2.30, 2.30]:
+			var indicator_lens := MeshInstance3D.new()
+			var indicator_mesh := BoxMesh.new()
+			indicator_mesh.size = Vector3(0.16, 0.12, 0.06)
+			indicator_lens.mesh = indicator_mesh
+			indicator_lens.material_override = indicator_material
+			indicator_lens.position = Vector3(float(side) * 0.96, 0.72, lamp_z)
+			car.add_child(indicator_lens)
+		var indicator_light := OmniLight3D.new()
+		indicator_light.name = "Amber turn indicator"
+		indicator_light.position = Vector3(float(side) * 0.96, 0.72, -2.34)
+		indicator_light.light_color = Color(1.0, 0.28, 0.015)
+		indicator_light.light_energy = 0.0
+		indicator_light.omni_range = 2.5
+		indicator_light.shadow_enabled = false
+		car.add_child(indicator_light)
+		indicator_lights.append(indicator_light)
+
+func _update_vehicle_indicators(delta: float) -> void:
+	# Flash the matching side while the player steers; release steering to cancel.
+	indicator_clock = fposmod(indicator_clock + delta, 0.8)
+	var flash_on := indicator_clock < 0.4
+	for i in range(indicator_materials.size()):
+		var selected := (i == 0 and steering < -0.25) or (i == 1 and steering > 0.25)
+		indicator_materials[i].emission_energy_multiplier = 2.0 if selected and flash_on else 0.0
+		indicator_materials[i].albedo_color = Color(1.0, 0.32, 0.025) if selected and flash_on else Color(0.22, 0.075, 0.008)
+		indicator_lights[i].light_energy = 0.8 if selected and flash_on else 0.0
 
 func _build_traffic() -> void:
 	var colors := [Color(0.78,0.08,0.045), Color(0.12,0.22,0.32), Color(0.82,0.82,0.78), Color(0.12,0.13,0.14), Color(0.72,0.55,0.16)]
