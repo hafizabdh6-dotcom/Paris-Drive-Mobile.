@@ -15,6 +15,7 @@ var right_pressed := false
 var hud_speed: Label
 var touch_controls: CanvasLayer
 var world_environment: WorldEnvironment
+var traffic_cars: Array[Node3D] = []
 
 const ROAD_WIDTH := 18.0
 const BLOCK_LENGTH := 42.0
@@ -24,6 +25,7 @@ func _ready() -> void:
 	_build_city()
 	_build_landmarks()
 	_build_car()
+	_build_traffic()
 	_build_camera()
 	_build_hud()
 
@@ -43,6 +45,10 @@ func _process(delta: float) -> void:
 	var forward := -car.global_transform.basis.z
 	car.global_position += forward * speed * delta
 	car.global_position.x = clampf(car.global_position.x, -ROAD_WIDTH * 0.5 + 1.4, ROAD_WIDTH * 0.5 - 1.4)
+	for npc in traffic_cars:
+		npc.position.z -= 10.0 * delta
+		if npc.position.z < car.position.z - 115.0:
+			npc.position.z = car.position.z + 185.0 + randf_range(0.0, 65.0)
 	_update_camera(delta)
 	if is_instance_valid(hud_speed):
 		hud_speed.text = "%03d  KM/H" % int(speed * 3.6)
@@ -88,6 +94,9 @@ func _build_environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.15
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.66, 0.73, 0.79)
+	env.fog_density = 0.0018
 	world_environment = WorldEnvironment.new()
 	world_environment.environment = env
 	add_child(world_environment)
@@ -107,6 +116,12 @@ func _build_city() -> void:
 		_box(self, Vector3(3, 0.32, 1500), Vector3(x, -0.08, -700), sidewalk, "Stone sidewalk")
 	for z in range(-1450, 100, 18):
 		_box(self, Vector3(0.16, 0.025, 7), Vector3(0, 0.0, float(z)), lane, "Lane marking")
+	# Zebra crossings and lane-edge paint make the avenue read as a real street.
+	for crossing_z in range(-1260, 0, 180):
+		for stripe in range(9):
+			_box(self, Vector3(1.25, 0.035, 4.2), Vector3(-5.0 + float(stripe) * 1.25, 0.015, float(crossing_z)), _mat(Color(0.88,0.87,0.82)), "Zebra crossing")
+	for edge_x in [-8.55, 8.55]:
+		_box(self, Vector3(0.12,0.03,1450), Vector3(edge_x,0.02,-700), lane, "Road edge line")
 	# Parisian blocks on both sides, with mansard roofs, windows and balconies.
 	for side in [-1, 1]:
 		for i in range(36):
@@ -188,6 +203,46 @@ func _build_car() -> void:
 		_box(car,Vector3(0.48,0.18,0.08),Vector3(x,0.67,-2.27),_mat(Color(0.92,0.96,1.0),0.18), "LED headlight")
 		_box(car,Vector3(0.42,0.15,0.08),Vector3(x,0.67,2.27),_mat(Color(0.8,0.025,0.015)), "Tail light")
 	_box(car,Vector3(2.0,0.10,0.25),Vector3(0,1.02,2.25),black,"Rear spoiler")
+	# Lower aerodynamic details, side skirts, mirrors and vents.
+	_box(car,Vector3(2.22,0.16,0.34),Vector3(0,0.39,-2.18),black,"Front splitter")
+	_box(car,Vector3(2.18,0.22,0.32),Vector3(0,0.39,2.18),black,"Rear diffuser")
+	for side in [-1,1]:
+		_box(car,Vector3(0.12,0.20,2.65),Vector3(float(side)*1.08,0.43,0.05),black,"Side skirt")
+		var mirror := _box(car,Vector3(0.30,0.16,0.38),Vector3(float(side)*1.13,1.18,-0.72),yellow,"Side mirror")
+		mirror.rotation.y = float(side) * 0.18
+		_box(car,Vector3(0.07,0.26,0.62),Vector3(float(side)*0.91,1.12,0.25),black,"Window pillar")
+		_box(car,Vector3(0.06,0.28,0.58),Vector3(float(side)*1.02,0.88,0.95),black,"Air intake")
+	var front_glass := _box(car,Vector3(1.55,0.10,1.18),Vector3(0,1.48,-0.72),glass,"Sloped windshield")
+	front_glass.rotation.x = -0.42
+	var rear_glass := _box(car,Vector3(1.48,0.10,0.86),Vector3(0,1.47,1.02),glass,"Rear glass")
+	rear_glass.rotation.x = 0.48
+	for x in [-0.72,0.72]:
+		_box(car,Vector3(0.16,0.10,0.34),Vector3(x,0.48,2.28),black,"Exhaust")
+		_box(car,Vector3(0.50,0.08,0.14),Vector3(x,0.69,-2.30),_mat(Color(0.78,0.88,1.0),0.16,0.2),"LED light strip")
+	for side in [-1,1]:
+		_box(car,Vector3(0.025,0.34,1.20),Vector3(float(side)*1.09,0.70,0.32),black,"Door seam")
+		_box(car,Vector3(0.05,0.08,0.52),Vector3(float(side)*1.10,0.83,1.38),black,"Rear vent")
+
+
+func _build_traffic() -> void:
+	var colors := [Color(0.78,0.08,0.045), Color(0.12,0.22,0.32), Color(0.82,0.82,0.78), Color(0.12,0.13,0.14), Color(0.72,0.55,0.16)]
+	for i in range(5):
+		var npc := Node3D.new()
+		npc.position = Vector3(-4.7 if i % 2 == 0 else 4.7, 0.0, -42.0 - float(i) * 52.0)
+		add_child(npc)
+		var paint := _mat(colors[i],0.32,0.45)
+		var dark := _mat(Color(0.035,0.045,0.055),0.24,0.25)
+		var glass := _mat(Color(0.07,0.13,0.17),0.18,0.35)
+		_box(npc,Vector3(1.85,0.62,4.0),Vector3(0,0.72,0),paint,"Traffic car body")
+		_box(npc,Vector3(1.55,0.62,1.85),Vector3(0,1.30,0.12),glass,"Traffic car cabin")
+		for wx in [-0.96,0.96]:
+			for wz in [-1.25,1.25]:
+				var wheel := _cylinder(npc,0.36,0.22,Vector3(wx,0.38,wz),dark)
+				wheel.rotation.z = PI/2
+		for lx in [-0.62,0.62]:
+			_box(npc,Vector3(0.34,0.14,0.06),Vector3(lx,0.72,-2.03),_mat(Color(0.92,0.94,1.0),0.2),"Traffic headlight")
+			_box(npc,Vector3(0.34,0.14,0.06),Vector3(lx,0.72,2.03),_mat(Color(0.82,0.025,0.015)),"Traffic tail light")
+		traffic_cars.append(npc)
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
