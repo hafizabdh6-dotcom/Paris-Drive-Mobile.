@@ -16,6 +16,7 @@ var hud_speed: Label
 var touch_controls: CanvasLayer
 var world_environment: WorldEnvironment
 var traffic_cars: Array[Node3D] = []
+var imported_car_model: Node3D
 
 const ROAD_WIDTH := 18.0
 const BLOCK_LENGTH := 42.0
@@ -33,15 +34,16 @@ func _process(delta: float) -> void:
 	var steer_input := float(right_pressed) - float(left_pressed)
 	steering = lerp(steering, steer_input, minf(delta * 4.0, 1.0))
 	if throttle:
-		speed = move_toward(speed, 42.0, delta * 13.0)
+		speed = move_toward(speed, 44.0, delta * 10.5)
 	elif reverse_pressed:
 		# Reverse gear: first slow down, then move backwards while REV is held.
 		speed = move_toward(speed, -12.0, delta * (32.0 if speed > 0.0 else 7.0))
 	elif braking:
 		speed = move_toward(speed, 0.0, delta * 32.0)
 	else:
-		speed = move_toward(speed, 0.0, delta * 2.0)
-	car.rotate_y(-steering * delta * (0.75 + absf(speed) * 0.018) * (1.0 if speed >= 0.0 else -1.0))
+		speed = move_toward(speed, 0.0, delta * 1.35)
+	var steer_strength := clampf(absf(speed) / 7.0, 0.12, 1.0)
+	car.rotate_y(-steering * delta * (0.18 + steer_strength * 0.72) * (1.0 if speed >= 0.0 else -1.0))
 	var forward := -car.global_transform.basis.z
 	car.global_position += forward * speed * delta
 	car.global_position.x = clampf(car.global_position.x, -ROAD_WIDTH * 0.5 + 1.4, ROAD_WIDTH * 0.5 - 1.4)
@@ -183,8 +185,20 @@ func _build_landmarks() -> void:
 
 func _build_car() -> void:
 	car = Node3D.new()
-	car.position = Vector3(0,0.35,0)
+	car.position = Vector3.ZERO
 	add_child(car)
+	# Prefer the textured, detailed CC0 sports-car mesh; keep procedural fallback.
+	if ResourceLoader.exists("res://assets/yellow_sports_car.glb"):
+		var packed_vehicle := load("res://assets/yellow_sports_car.glb") as PackedScene
+		if packed_vehicle != null:
+			imported_car_model = packed_vehicle.instantiate() as Node3D
+			if imported_car_model != null:
+				imported_car_model.name = "Detailed yellow supercar"
+				imported_car_model.scale = Vector3.ONE * 2.38
+				# glTF assets commonly face +Z; the driving direction is -Z.
+				imported_car_model.rotation.y = PI
+				car.add_child(imported_car_model)
+				return
 	var yellow := _mat(Color(1.0,0.72,0.015),0.24,0.72)
 	var black := _mat(Color(0.035,0.04,0.045),0.25,0.35)
 	var glass := _mat(Color(0.055,0.12,0.16,0.88),0.12,0.5)
