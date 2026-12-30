@@ -10,6 +10,11 @@ var steering := 0.0
 var throttle := false
 var braking := false
 var reverse_pressed := false
+var nitro_pressed := false
+var nitro_energy := 100.0
+var nitro_active := false
+var nitro_bar: ProgressBar
+var nitro_label: Label
 var left_pressed := false
 var right_pressed := false
 var hud_speed: Label
@@ -65,7 +70,15 @@ func _process(delta: float) -> void:
 	var steer_input := float(right_pressed) - float(left_pressed)
 	steering = lerp(steering, steer_input, minf(delta * 4.0, 1.0))
 	if throttle:
-		speed = move_toward(speed, 44.0, delta * 10.5)
+		nitro_active = nitro_pressed and nitro_energy > 0.0 and speed >= 0.0
+		var target_speed := 58.0 if nitro_active else 44.0
+		speed = move_toward(speed, target_speed, delta * (16.0 if nitro_active else 10.5))
+	else:
+		nitro_active = false
+	if nitro_active:
+		nitro_energy = maxf(0.0, nitro_energy - delta * 28.0)
+	else:
+		nitro_energy = minf(100.0, nitro_energy + delta * 11.0)
 	elif braking:
 		# Brake pedal always slows the car; reverse is a separate gear command.
 		speed = move_toward(speed, 0.0, delta * 36.0)
@@ -144,7 +157,12 @@ func _process(delta: float) -> void:
 	if is_instance_valid(hud_gear):
 		hud_gear.text = "R" if reverse_pressed or speed < -0.2 else ("D" if throttle or speed > 0.2 else "N")
 	if is_instance_valid(speed_bar):
-		speed_bar.value = clampf(absf(speed) * 3.6, 0.0, 160.0)
+		speed_bar.value = clampf(absf(speed) * 3.6, 0.0, 200.0)
+	if is_instance_valid(nitro_bar):
+		nitro_bar.value = nitro_energy
+	if is_instance_valid(nitro_label):
+		nitro_label.text = "NITRO  ON" if nitro_active else "NITRO"
+		nitro_label.add_theme_color_override("font_color", Color(0.25,0.85,1.0) if nitro_active else Color(0.78,0.84,0.90))
 
 func _mat(color: Color, roughness := 0.8, metallic := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -587,7 +605,7 @@ func _build_hud() -> void:
 	speed_bar.position = Vector2(25,78)
 	speed_bar.size = Vector2(170,9)
 	speed_bar.min_value = 0
-	speed_bar.max_value = 160
+	speed_bar.max_value = 200
 	speed_bar.value = 0
 	speed_bar.show_percentage = false
 	var bar_bg := StyleBoxFlat.new()
@@ -599,6 +617,26 @@ func _build_hud() -> void:
 	bar_fill.set_corner_radius_all(5)
 	speed_bar.add_theme_stylebox_override("fill",bar_fill)
 	root.add_child(speed_bar)
+	# Compact nitro meter in the upper-right HUD.
+	nitro_label = Label.new()
+	nitro_label.text = "NITRO"
+	nitro_label.position = Vector2(-190, 82)
+	nitro_label.size = Vector2(166, 20)
+	nitro_label.anchor_left = 1.0
+	nitro_label.anchor_right = 1.0
+	nitro_label.add_theme_font_size_override("font_size", 12)
+	nitro_label.add_theme_color_override("font_color", Color(0.78,0.84,0.90))
+	root.add_child(nitro_label)
+	nitro_bar = ProgressBar.new()
+	nitro_bar.position = Vector2(-190, 104)
+	nitro_bar.size = Vector2(166, 8)
+	nitro_bar.anchor_left = 1.0
+	nitro_bar.anchor_right = 1.0
+	nitro_bar.min_value = 0
+	nitro_bar.max_value = 100
+	nitro_bar.value = 100
+	nitro_bar.show_percentage = false
+	root.add_child(nitro_bar)
 	hud_notice = Label.new()
 	hud_notice.text = "BRAKE!"
 	hud_notice.visible = false
@@ -619,6 +657,7 @@ func _build_hud() -> void:
 	_add_button(root,"REV",Vector2(-300,-112),Vector2(88,78),"reverse")
 	_add_button(root,"BRAKE",Vector2(-202,-112),Vector2(88,78),"brake")
 	_add_button(root,"GAS",Vector2(-104,-112),Vector2(88,78),"gas")
+	_add_button(root,"NITRO",Vector2(-104,-202),Vector2(88,68),"nitro")
 	_add_settings_menu(root)
 	pause_button = Button.new()
 	pause_button.text = "Ⅱ  PAUSE"
@@ -682,6 +721,9 @@ func _add_button(parent: Control, caption: String, offset: Vector2, size: Vector
 		"reverse":
 			b.button_down.connect(func(): reverse_pressed = true)
 			b.button_up.connect(func(): reverse_pressed = false)
+		"nitro":
+			b.button_down.connect(func(): nitro_pressed = true)
+			b.button_up.connect(func(): nitro_pressed = false)
 
 func _toggle_pause() -> void:
 	game_paused = not game_paused
