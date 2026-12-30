@@ -32,6 +32,10 @@ var camera_follow_distance := 10.5
 var rear_lights: Array[OmniLight3D] = []
 var rear_lens_materials: Array[StandardMaterial3D] = []
 var reverse_lights: Array[OmniLight3D] = []
+var signal_red_material: StandardMaterial3D
+var signal_amber_material: StandardMaterial3D
+var signal_green_material: StandardMaterial3D
+var signal_clock := 0.0
 
 const ROAD_WIDTH := 18.0
 const BLOCK_LENGTH := 42.0
@@ -52,6 +56,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if game_paused:
 		return
+	_update_traffic_signals(delta)
 	var steer_input := float(right_pressed) - float(left_pressed)
 	steering = lerp(steering, steer_input, minf(delta * 4.0, 1.0))
 	if throttle:
@@ -221,18 +226,18 @@ func _build_street_details() -> void:
 	var stone := _mat(Color(0.58,0.55,0.49),0.82,0.0)
 	var wood := _mat(Color(0.34,0.19,0.10),0.72,0.0)
 	var glass := _mat(Color(0.22,0.36,0.40,0.38),0.16,0.22)
-	var red_glow := _mat(Color(0.9,0.035,0.02),0.28,0.0)
-	red_glow.emission_enabled = true
-	red_glow.emission = Color(1.0,0.025,0.01)
-	red_glow.emission_energy_multiplier = 1.4
-	var amber_glow := _mat(Color(0.95,0.48,0.025),0.28,0.0)
-	amber_glow.emission_enabled = true
-	amber_glow.emission = Color(1.0,0.32,0.01)
-	amber_glow.emission_energy_multiplier = 1.2
-	var green_glow := _mat(Color(0.025,0.72,0.16),0.28,0.0)
-	green_glow.emission_enabled = true
-	green_glow.emission = Color(0.01,1.0,0.12)
-	green_glow.emission_energy_multiplier = 1.2
+	 signal_red_material := _mat(Color(0.9,0.035,0.02),0.28,0.0)
+	signal_red_material.emission_enabled = true
+	signal_red_material.emission = Color(1.0,0.025,0.01)
+	signal_red_material.emission_energy_multiplier = 0.08
+	signal_amber_material = _mat(Color(0.95,0.48,0.025),0.28,0.0)
+	signal_amber_material.emission_enabled = true
+	signal_amber_material.emission = Color(1.0,0.32,0.01)
+	signal_amber_material.emission_energy_multiplier = 0.08
+	signal_green_material = _mat(Color(0.025,0.72,0.16),0.28,0.0)
+	signal_green_material.emission_enabled = true
+	signal_green_material.emission = Color(0.01,1.0,0.12)
+	signal_green_material.emission_energy_multiplier = 1.8
 
 	# Distinctive Parisian black-green traffic signals at major crossings.
 	for junction in range(1,8):
@@ -241,9 +246,9 @@ func _build_street_details() -> void:
 			var x := float(side) * 8.15
 			_cylinder(self,0.075,4.4,Vector3(x,2.2,z),iron)
 			_box(self,Vector3(0.42,1.12,0.34),Vector3(x,4.75,z),iron,"Traffic signal housing")
-			_box(self,Vector3(0.20,0.20,0.055),Vector3(x,5.08,z+0.19),red_glow,"Red traffic signal")
-			_box(self,Vector3(0.20,0.20,0.055),Vector3(x,4.76,z+0.19),amber_glow,"Amber traffic signal")
-			_box(self,Vector3(0.20,0.20,0.055),Vector3(x,4.44,z+0.19),green_glow,"Green traffic signal")
+			_box(self,Vector3(0.20,0.20,0.055),Vector3(x,5.08,z+0.19),signal_red_material,"Red traffic signal")
+			_box(self,Vector3(0.20,0.20,0.055),Vector3(x,4.76,z+0.19),signal_amber_material,"Amber traffic signal")
+			_box(self,Vector3(0.20,0.20,0.055),Vector3(x,4.44,z+0.19),signal_green_material,"Green traffic signal")
 			_box(self,Vector3(0.55,0.07,0.42),Vector3(x,0.12,z),stone,"Signal pole base")
 
 	# Stone bollards, benches and compact glass bus shelters along the pavements.
@@ -271,6 +276,19 @@ func _build_street_details() -> void:
 		_box(self,Vector3(0.06,2.2,4.8),Vector3(sx-1.48,1.35,sz),glass,"Bus shelter glass")
 		_box(self,Vector3(2.2,0.12,0.48),Vector3(sx,0.72,sz+1.75),wood,"Bus stop bench")
 		_box(self,Vector3(0.72,1.1,0.10),Vector3(sx+1.15,1.2,sz-2.8),_mat(Color(0.10,0.27,0.32),0.32,0.15),"Bus stop information panel")
+
+func _update_traffic_signals(delta: float) -> void:
+	# A repeating 18-second traffic-light cycle: green, amber, then red.
+	signal_clock = fposmod(signal_clock + delta, 18.0)
+	var green_active := signal_clock < 9.0
+	var amber_active := signal_clock >= 9.0 and signal_clock < 11.0
+	var red_active := signal_clock >= 11.0
+	if is_instance_valid(signal_red_material):
+		signal_red_material.emission_energy_multiplier = 2.0 if red_active else 0.06
+	if is_instance_valid(signal_amber_material):
+		signal_amber_material.emission_energy_multiplier = 1.8 if amber_active else 0.06
+	if is_instance_valid(signal_green_material):
+		signal_green_material.emission_energy_multiplier = 2.0 if green_active else 0.06
 
 func _build_landmarks() -> void:
 	var bronze := _mat(Color(0.40,0.29,0.18),0.55,0.65)
