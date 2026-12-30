@@ -47,6 +47,9 @@ var notice_timer := 0.0
 var game_paused := false
 var pause_button: Button
 var camera_follow_distance := 10.5
+var camera_orbit_yaw := 0.0
+var camera_orbit_pitch := 0.28
+var camera_touch_positions: Dictionary = {}
 var rear_lights: Array[OmniLight3D] = []
 var rear_lens_materials: Array[StandardMaterial3D] = []
 var reverse_lights: Array[OmniLight3D] = []
@@ -87,21 +90,44 @@ func _ready() -> void:
 	_apply_quality()
 
 func _input(event: InputEvent) -> void:
-	# Track each physical finger independently instead of relying on mouse emulation.
+	# Keep driving buttons and free camera gestures on separate fingers.
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
+			var hit_action := false
 			for i in range(touch_action_buttons.size()):
 				if touch_action_buttons[i].get_global_rect().has_point(touch.position):
 					active_touch_actions[touch.index] = touch_action_names[i]
 					_refresh_touch_actions()
 					get_viewport().set_input_as_handled()
+					hit_action = true
 					break
+			if not hit_action:
+				camera_touch_positions[touch.index] = touch.position
 		else:
 			if active_touch_actions.has(touch.index):
 				active_touch_actions.erase(touch.index)
 				_refresh_touch_actions()
 				get_viewport().set_input_as_handled()
+			camera_touch_positions.erase(touch.index)
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		if camera_touch_positions.has(drag.index):
+			if camera_touch_positions.size() >= 2:
+				var old_points: Array = camera_touch_positions.values()
+				var old_first: Vector2 = old_points[0]
+				var old_second: Vector2 = old_points[1]
+				var old_distance := old_first.distance_to(old_second)
+				camera_touch_positions[drag.index] = drag.position
+				var new_points: Array = camera_touch_positions.values()
+				var new_first: Vector2 = new_points[0]
+				var new_second: Vector2 = new_points[1]
+				var new_distance := new_first.distance_to(new_second)
+				camera_follow_distance = clampf(camera_follow_distance + (old_distance - new_distance) * 0.035, 4.0, 22.0)
+			else:
+				camera_touch_positions[drag.index] = drag.position
+				camera_orbit_yaw -= drag.relative.x * 0.008
+				camera_orbit_pitch = clampf(camera_orbit_pitch - drag.relative.y * 0.006, -0.12, 1.05)
 
 func _refresh_touch_actions() -> void:
 	throttle = active_touch_actions.values().has("gas")
@@ -1004,12 +1030,15 @@ func _build_camera() -> void:
 	camera.current = true
 
 func _update_camera(delta: float) -> void:
-	# Hard-lock the chase camera to the selected offset without spring-back or zoom drift.
-	var desired := car.global_position + car.global_transform.basis * Vector3(0,camera_follow_distance * 0.48,camera_follow_distance)
-	camera.global_position = desired
+	# Orbit freely around the car; preserve the chosen angle and zoom while driving.
+	var orbit_angle := car.rotation.y + camera_orbit_yaw
+	var horizontal_distance := cos(camera_orbit_pitch) * camera_follow_distance
+	var vertical_offset := 1.0 + sin(camera_orbit_pitch) * camera_follow_distance
+	var offset := Vector3(sin(orbit_angle) * horizontal_distance, vertical_offset, cos(orbit_angle) * horizontal_distance)
+	camera.global_position = car.global_position + offset
 	camera.fov = 70.0
 	car.rotation.z = lerpf(car.rotation.z, -steering * clampf(absf(speed) / 30.0, 0.0, 1.0) * 0.075, minf(delta * 4.0, 1.0))
-	camera.look_at(car.global_position + car.global_transform.basis * Vector3(0,1.0,-camera_follow_distance * 0.75), Vector3.UP)
+	camera.look_at(car.global_position + Vector3(0,1.0,0), Vector3.UP)
 
 func _build_hud() -> void:
 	touch_controls = CanvasLayer.new()
@@ -1120,7 +1149,7 @@ func _build_hud() -> void:
 	camera_near.size = Vector2(88, 42)
 	camera_near.add_theme_font_size_override("font_size", 14)
 	camera_near.add_theme_stylebox_override("normal", _button_style(Color(0.06,0.08,0.10,0.82)))
-	camera_near.pressed.connect(func(): camera_follow_distance = clampf(camera_follow_distance - 1.0, 6.5, 15.5); _save_settings())
+	camera_near.pressed.connect(func(): camera_follow_distance = clampf(camera_follow_distance - 1.0, 4.0, 22.0); _save_settings())
 	root.add_child(camera_near)
 	var camera_far := Button.new()
 	camera_far.text = "CAM +"
@@ -1128,7 +1157,7 @@ func _build_hud() -> void:
 	camera_far.size = Vector2(88, 42)
 	camera_far.add_theme_font_size_override("font_size", 14)
 	camera_far.add_theme_stylebox_override("normal", _button_style(Color(0.06,0.08,0.10,0.82)))
-	camera_far.pressed.connect(func(): camera_follow_distance = clampf(camera_follow_distance + 1.0, 6.5, 15.5); _save_settings())
+	camera_far.pressed.connect(func(): camera_follow_distance = clampf(camera_follow_distance + 1.0, 4.0, 22.0); _save_settings())
 	root.add_child(camera_far)
 
 func _add_button(parent: Control, caption: String, offset: Vector2, size: Vector2, action: String) -> void:
@@ -1201,7 +1230,7 @@ func _load_settings() -> void:
 	if config.load("user://settings.cfg") == OK:
 		quality_level = str(config.get_value("graphics", "quality", "high"))
 		camera_follow_distance = float(config.get_value("camera", "distance", 10.5))
-	camera_follow_distance = clampf(camera_follow_distance, 6.5, 15.5)
+	camera_follow_distance = clampf(camera_follow_distance, 4.0, 22.0)
 	if not ["low", "medium", "high", "ultra"].has(quality_level):
 		quality_level = "high"
 
