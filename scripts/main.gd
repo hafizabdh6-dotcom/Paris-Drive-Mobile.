@@ -48,6 +48,7 @@ var camera_follow_distance := 10.5
 var rear_lights: Array[OmniLight3D] = []
 var rear_lens_materials: Array[StandardMaterial3D] = []
 var reverse_lights: Array[OmniLight3D] = []
+var forward_headlights: Array[SpotLight3D] = []
 var indicator_materials: Array[StandardMaterial3D] = []
 var indicator_lights: Array[OmniLight3D] = []
 var indicator_clock := 0.0
@@ -291,6 +292,10 @@ func _update_day_night(delta: float) -> void:
 		env.fog_light_color = Color(0.075, 0.10, 0.17).lerp(Color(0.66, 0.73, 0.79), daylight)
 		env.tonemap_exposure = lerpf(0.82, 1.15, daylight)
 	var night_factor := 1.0 - daylight
+	# Player headlights fade in automatically at dusk and fade out at sunrise.
+	for headlamp in forward_headlights:
+		if is_instance_valid(headlamp):
+			headlamp.light_energy = lerpf(0.08, 2.4, night_factor)
 	for street_lamp in street_lamp_lights:
 		if is_instance_valid(street_lamp):
 			street_lamp.light_energy = night_factor * 1.65
@@ -810,11 +815,12 @@ func _build_vehicle_lights() -> void:
 		headlamp.position = Vector3(float(side) * 0.68, 0.78, -2.05)
 		headlamp.rotation_degrees = Vector3(-3.0, 0.0, 0.0)
 		headlamp.light_color = Color(0.86, 0.92, 1.0)
-		headlamp.light_energy = 1.25
+		headlamp.light_energy = 0.08
 		headlamp.spot_range = 34.0
 		headlamp.spot_angle = 27.0
 		headlamp.shadow_enabled = false
 		car.add_child(headlamp)
+		forward_headlights.append(headlamp)
 
 		var lens := MeshInstance3D.new()
 		var lens_mesh := BoxMesh.new()
