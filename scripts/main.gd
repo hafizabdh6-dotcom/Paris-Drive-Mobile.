@@ -9,6 +9,7 @@ var speed := 0.0
 var steering := 0.0
 var throttle := false
 var braking := false
+var reverse_pressed := false
 var left_pressed := false
 var right_pressed := false
 var hud_speed: Label
@@ -31,11 +32,14 @@ func _process(delta: float) -> void:
 	steering = lerp(steering, steer_input, minf(delta * 4.0, 1.0))
 	if throttle:
 		speed = move_toward(speed, 42.0, delta * 13.0)
+	elif reverse_pressed:
+		# Reverse gear: first slow down, then move backwards while REV is held.
+		speed = move_toward(speed, -12.0, delta * (32.0 if speed > 0.0 else 7.0))
 	elif braking:
 		speed = move_toward(speed, 0.0, delta * 32.0)
 	else:
 		speed = move_toward(speed, 0.0, delta * 2.0)
-	car.rotate_y(-steering * delta * (0.75 + speed * 0.018))
+	car.rotate_y(-steering * delta * (0.75 + absf(speed) * 0.018) * (1.0 if speed >= 0.0 else -1.0))
 	var forward := -car.global_transform.basis.z
 	car.global_position += forward * speed * delta
 	car.global_position.x = clampf(car.global_position.x, -ROAD_WIDTH * 0.5 + 1.4, ROAD_WIDTH * 0.5 - 1.4)
@@ -218,6 +222,7 @@ func _build_hud() -> void:
 	root.add_child(title)
 	_add_button(root,"◀",Vector2(28,-112),Vector2(78,78),"left")
 	_add_button(root,"▶",Vector2(118,-112),Vector2(78,78),"right")
+	_add_button(root,"REV",Vector2(-300,-112),Vector2(88,78),"reverse")
 	_add_button(root,"BRAKE",Vector2(-202,-112),Vector2(88,78),"brake")
 	_add_button(root,"GAS",Vector2(-104,-112),Vector2(88,78),"gas")
 
@@ -253,6 +258,9 @@ func _add_button(parent: Control, caption: String, offset: Vector2, size: Vector
 		"brake":
 			b.button_down.connect(func(): braking = true)
 			b.button_up.connect(func(): braking = false)
+		"reverse":
+			b.button_down.connect(func(): reverse_pressed = true)
+			b.button_up.connect(func(): reverse_pressed = false)
 
 func _button_style(color: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
