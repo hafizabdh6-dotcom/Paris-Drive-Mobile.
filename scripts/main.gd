@@ -621,23 +621,34 @@ func _build_pedestrians() -> void:
 			"left_arm": left_arm,
 			"right_arm": right_arm,
 			"progress": 0.0,
+			"has_crossed": false,
 			"phase": float(junction) * 0.7
 		})
 
 
 func _update_pedestrians(delta: float) -> void:
-	# Walk only during the pedestrian-green phase; wait at the curb otherwise.
+	# Once a pedestrian steps onto the crossing, let them finish safely even
+	# if the traffic phase changes. Each pedestrian crosses only once per green.
 	for pedestrian in pedestrians:
 		var actor: Node3D = pedestrian["actor"]
 		if not is_instance_valid(actor):
 			continue
-		var progress: float = pedestrian["progress"]
-		if pedestrian_walk_active:
+		var progress: float = float(pedestrian["progress"])
+		var has_crossed: bool = bool(pedestrian["has_crossed"])
+		if not pedestrian_walk_active:
+			pedestrian["has_crossed"] = false
+		elif has_crossed and progress >= 1.0:
+			progress = 0.0
+			has_crossed = false
+		var should_walk := (pedestrian_walk_active and not has_crossed) or (progress > 0.0 and progress < 1.0)
+		if should_walk:
 			progress = minf(1.0, progress + delta / 6.5)
 			pedestrian["progress"] = progress
-			var phase: float = float(pedestrian["phase"]) + progress * 22.0
+			if progress >= 1.0:
+				pedestrian["has_crossed"] = true
 			actor.position.x = lerpf(-8.0, 8.0, progress)
 			actor.rotation.y = 0.0
+			var phase: float = float(pedestrian["phase"]) + progress * 22.0
 			var swing := sin(phase) * 0.48 if progress < 1.0 else 0.0
 			(pedestrian["left_leg"] as Node3D).rotation.z = swing
 			(pedestrian["right_leg"] as Node3D).rotation.z = -swing
@@ -650,7 +661,6 @@ func _update_pedestrians(delta: float) -> void:
 			(pedestrian["right_leg"] as Node3D).rotation.z = 0.0
 			(pedestrian["left_arm"] as Node3D).rotation.z = 0.0
 			(pedestrian["right_arm"] as Node3D).rotation.z = 0.0
-
 
 func _update_traffic_signals(delta: float) -> void:
 	# A repeating 18-second cycle. Inactive lamps become visibly dark, not just dim.
