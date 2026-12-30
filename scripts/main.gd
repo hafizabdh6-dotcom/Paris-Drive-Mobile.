@@ -78,6 +78,7 @@ func _ready() -> void:
 	_build_car()
 	_build_vehicle_lights()
 	_build_traffic()
+	_build_parked_cars()
 	_build_camera()
 	_build_hud()
 	_apply_quality()
@@ -927,6 +928,50 @@ func _build_traffic() -> void:
 		var initial_traffic_speed := randf_range(8.0, 20.0)
 		traffic_speeds.append(initial_traffic_speed)
 		traffic_current_speeds.append(initial_traffic_speed)
+
+func _build_parked_cars() -> void:
+	# A small set of static curbside cars adds believable Paris street life
+	# without physics bodies or per-frame processing on mobile devices.
+	var paints := [
+		Color(0.72,0.08,0.045), Color(0.12,0.20,0.30),
+		Color(0.78,0.76,0.68), Color(0.12,0.13,0.14),
+		Color(0.62,0.55,0.42), Color(0.16,0.34,0.28)
+	]
+	var dark := _mat(Color(0.025,0.032,0.04),0.28,0.18)
+	var glass := _mat(Color(0.045,0.095,0.13),0.16,0.38)
+	var chrome := _mat(Color(0.42,0.44,0.45),0.3,0.78)
+	var headlamp := _mat(Color(0.82,0.88,0.92),0.22,0.12)
+	var tail_lamp := _mat(Color(0.48,0.018,0.012),0.24,0.0)
+	# Parked vehicles alternate sides and stay clear of the moving traffic lanes.
+	for i in range(12):
+		var parked := Node3D.new()
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var z := -72.0 - float(i) * 112.0
+		parked.name = "Paris parked car %02d" % (i + 1)
+		parked.position = Vector3(side * 7.15,0.0,z)
+		add_child(parked)
+		var paint := _mat(paints[i % paints.size()],0.32,0.42)
+		var body := _box(parked,Vector3(1.78,0.62,4.15),Vector3(0,0.68,0),paint,"Parked car body")
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cabin := _box(parked,Vector3(1.48,0.66,2.02),Vector3(0,1.28,-0.02),glass,"Parked car cabin")
+		cabin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_box(parked,Vector3(1.52,0.08,1.86),Vector3(0,1.63,-0.02),paint,"Parked car roof")
+		for wx in [-0.91,0.91]:
+			for wz in [-1.28,1.28]:
+				var wheel := _cylinder(parked,0.34,0.20,Vector3(wx,0.37,wz),dark)
+				wheel.rotation.z = PI/2
+				wheel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var hub := _cylinder(parked,0.15,0.215,Vector3(wx * 1.01,0.37,wz),chrome)
+				hub.rotation.z = PI/2
+				hub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for lx in [-0.62,0.62]:
+			_box(parked,Vector3(0.32,0.13,0.055),Vector3(lx,0.72,-2.10),headlamp,"Parked car headlamp")
+			_box(parked,Vector3(0.34,0.15,0.06),Vector3(lx,0.72,2.10),tail_lamp,"Parked car tail lamp")
+		_box(parked,Vector3(0.72,0.12,0.035),Vector3(0,0.55,2.14),chrome,"Rear number plate")
+		# Slim curbside parking-bay end marks.
+		var bay_mark := _mat(Color(0.78,0.80,0.78),0.9,0.0)
+		_box(self,Vector3(1.95,0.025,0.14),Vector3(side * 7.15,0.018,z - 2.55),bay_mark,"Parking bay front mark")
+		_box(self,Vector3(1.95,0.025,0.14),Vector3(side * 7.15,0.018,z + 2.55),bay_mark,"Parking bay rear mark")
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
