@@ -63,6 +63,7 @@ func _ready() -> void:
 	_load_settings()
 	_build_environment()
 	_build_city()
+	_build_road_markings()
 	_build_street_details()
 	_build_night_lighting()
 	_build_landmarks()
@@ -357,6 +358,28 @@ func _build_city() -> void:
 			var crown := _cylinder(self, 1.35, 2.5, Vector3(float(side)*12.0,3.1,float(z)), _mat(Color(0.13,0.32,0.19)))
 			crown.scale = Vector3(1.0,1.0,1.0)
 
+
+
+func _build_road_markings() -> void:
+	# Add clear multi-lane guidance and junction stop bars without heavy textures.
+	var lane_white := _mat(Color(0.82, 0.83, 0.80), 0.92)
+	var stop_white := _mat(Color(0.93, 0.92, 0.86), 0.88)
+	# Dashed separators divide the avenue into readable driving lanes.
+	for lane_x in [-3.0, 3.0]:
+		for z in range(-1440, 40, 24):
+			_box(self, Vector3(0.13, 0.028, 9.0), Vector3(lane_x, 0.012, float(z)), lane_white, "Dashed lane divider")
+	# Forward arrows are repeated along the two central travel lanes.
+	for arrow_z in range(-1350, 0, 90):
+		for arrow_x in [-6.0, 6.0]:
+			_box(self, Vector3(0.18, 0.03, 1.45), Vector3(arrow_x, 0.018, float(arrow_z)), lane_white, "Lane direction arrow stem")
+			var left_head := _box(self, Vector3(0.17, 0.03, 0.78), Vector3(arrow_x - 0.24, 0.018, float(arrow_z) - 0.53), lane_white, "Lane arrow left head")
+			left_head.rotation.y = -0.62
+			var right_head := _box(self, Vector3(0.17, 0.03, 0.78), Vector3(arrow_x + 0.24, 0.018, float(arrow_z) - 0.53), lane_white, "Lane arrow right head")
+			right_head.rotation.y = 0.62
+	# Stop bars sit just before each signalized pedestrian crossing.
+	for junction in range(1, 8):
+		var stop_z := -float(junction) * 180.0 + 10.0
+		_box(self, Vector3(16.2, 0.035, 0.48), Vector3(0.0, 0.02, stop_z), stop_white, "Traffic signal stop line")
 
 func _build_street_details() -> void:
 	# Paris-style street furniture and signalized junctions, built from lightweight meshes.
