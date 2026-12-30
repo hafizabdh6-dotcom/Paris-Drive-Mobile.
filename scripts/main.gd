@@ -26,6 +26,9 @@ var speed_bar: ProgressBar
 var touch_controls: CanvasLayer
 var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
+var sky_material: ProceduralSkyMaterial
+var day_cycle_clock := 240.0
+var time_of_day_label: Label
 var quality_level := "high"
 var settings_panel: PanelContainer
 var traffic_cars: Array[Node3D] = []
@@ -95,6 +98,7 @@ func _process(delta: float) -> void:
 	if game_paused:
 		return
 	_update_traffic_signals(delta)
+	_update_day_night(delta)
 	var steer_input := float(right_pressed) - float(left_pressed)
 	steering = lerp(steering, steer_input, minf(delta * 4.0, 1.0))
 	if throttle:
@@ -181,6 +185,9 @@ func _process(delta: float) -> void:
 		reverse_light.light_energy = 2.4 if actually_reversing else 0.0
 	_update_vehicle_indicators(delta)
 	_update_camera(delta)
+	if is_instance_valid(time_of_day_label):
+		var game_minutes := int(fposmod(day_cycle_clock / 480.0 * 1440.0, 1440.0))
+		time_of_day_label.text = "%02d:%02d" % [game_minutes / 60, game_minutes % 60]
 	if is_instance_valid(hud_speed):
 		hud_speed.text = "%03d" % int(absf(speed) * 3.6)
 	if is_instance_valid(hud_gear):
@@ -228,7 +235,12 @@ func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	env.sky.sky_material = ProceduralSkyMaterial.new()
+	sky_material = ProceduralSkyMaterial.new()
+	env.sky.sky_material = sky_material
+	sky_material.sky_top_color = Color(0.16, 0.22, 0.34)
+	sky_material.sky_horizon_color = Color(0.48, 0.52, 0.62)
+	sky_material.ground_bottom_color = Color(0.08, 0.09, 0.12)
+	sky_material.ground_horizon_color = Color(0.30, 0.32, 0.36)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.65
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -246,6 +258,28 @@ func _build_environment() -> void:
 	sun.light_energy = 1.35
 	sun.shadow_enabled = true
 	add_child(sun)
+	_update_day_night(0.0)
+
+func _update_day_night(delta: float) -> void:
+	# One complete Paris day/night cycle lasts eight real minutes.
+	day_cycle_clock = fposmod(day_cycle_clock + delta, 480.0)
+	var phase := day_cycle_clock / 480.0 * TAU
+	var daylight := clampf((sin(phase - PI * 0.5) + 1.0) * 0.5, 0.0, 1.0)
+	var warm_light := clampf(1.0 - absf(daylight - 0.22) / 0.22, 0.0, 1.0)
+	if is_instance_valid(sun_light):
+		sun_light.rotation_degrees = Vector3(lerpf(8.0, -62.0, daylight), -32.0, 0.0)
+		sun_light.light_energy = lerpf(0.10, 1.35, daylight)
+		sun_light.light_color = Color(1.0, 0.63, 0.40).lerp(Color(1.0, 0.96, 0.86), daylight)
+	if is_instance_valid(world_environment):
+		var env := world_environment.environment
+		env.ambient_light_energy = lerpf(0.28, 0.72, daylight)
+		env.fog_light_color = Color(0.075, 0.10, 0.17).lerp(Color(0.66, 0.73, 0.79), daylight)
+		env.tonemap_exposure = lerpf(0.82, 1.15, daylight)
+	if is_instance_valid(sky_material):
+		sky_material.sky_top_color = Color(0.012, 0.022, 0.065).lerp(Color(0.20, 0.42, 0.72), daylight)
+		sky_material.sky_horizon_color = Color(0.12, 0.14, 0.24).lerp(Color(0.72, 0.78, 0.84), daylight)
+		sky_material.ground_bottom_color = Color(0.012, 0.016, 0.028).lerp(Color(0.28, 0.30, 0.32), daylight)
+		sky_material.ground_horizon_color = Color(0.07, 0.08, 0.12).lerp(Color(0.48, 0.50, 0.48), daylight)
 
 func _build_city() -> void:
 	var asphalt := _mat(Color(0.105, 0.115, 0.13), 0.96)
@@ -675,6 +709,15 @@ func _build_hud() -> void:
 	hud_notice.size = Vector2(260, 48)
 	hud_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(hud_notice)
+	time_of_day_label = Label.new()
+	time_of_day_label.text = "12:00"
+	time_of_day_label.position = Vector2(-100, 128)
+	time_of_day_label.size = Vector2(76, 24)
+	time_of_day_label.anchor_left = 1.0
+	time_of_day_label.anchor_right = 1.0
+	time_of_day_label.add_theme_font_size_override("font_size", 17)
+	time_of_day_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.58))
+	root.add_child(time_of_day_label)
 	var title := Label.new()
 	title.text = "PARIS  •  DRIVE"
 	title.add_theme_font_size_override("font_size",18)
