@@ -545,6 +545,6 @@ func _select_quality(level: String) -> void:
 	var content := settings_panel.get_child(0) as VBoxContainer
 	for i in range(4):
 		var quality_button := content.get_child(i + 2) as Button
-		var option := ["low", "medium", "high", "ultra"][i]
+		var option: String = ["low", "medium", "high", "ultra"][i]
 		quality_button.text = option.to_upper() + ("   ✓" if quality_level == option else "")
 	settings_panel.visible = true
