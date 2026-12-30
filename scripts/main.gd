@@ -500,9 +500,9 @@ func _add_settings_menu(root: Control) -> void:
 func _select_quality(level: String) -> void:
 	quality_level = level
 	_apply_quality()
-	settings_panel.queue_free()
-	settings_panel = null
-	# Rebuild the menu so the selected preset is marked.
-	var root := touch_controls.get_child(0) as Control
-	_add_settings_menu(root)
+	var content := settings_panel.get_child(0) as VBoxContainer
+	for i in range(4):
+		var quality_button := content.get_child(i + 2) as Button
+		var option := ["low", "medium", "high", "ultra"][i]
+		quality_button.text = option.to_upper() + ("   ✓" if quality_level == option else "")
 	settings_panel.visible = true
