@@ -791,18 +791,9 @@ func _build_car() -> void:
 	car = Node3D.new()
 	car.position = Vector3.ZERO
 	add_child(car)
-	# Prefer the textured, detailed CC0 sports-car mesh; keep procedural fallback.
-	if ResourceLoader.exists("res://assets/yellow_sports_car.glb"):
-		var packed_vehicle := load("res://assets/yellow_sports_car.glb") as PackedScene
-		if packed_vehicle != null:
-			imported_car_model = packed_vehicle.instantiate() as Node3D
-			if imported_car_model != null:
-				imported_car_model.name = "Detailed yellow supercar"
-				imported_car_model.scale = Vector3.ONE * 2.38
-				# glTF assets commonly face +Z; the driving direction is -Z.
-				imported_car_model.rotation.y = PI
-				car.add_child(imported_car_model)
-				return
+	# Use the same procedural chassis that owns the wheel pivots and lamps.
+	# The imported GLB returned early and left the animated wheel/light nodes
+	# positioned against a different model scale, causing the reported defects.
 	var yellow := _mat(Color(1.0,0.72,0.015),0.24,0.72)
 	var black := _mat(Color(0.035,0.04,0.045),0.25,0.35)
 	var glass := _mat(Color(0.055,0.12,0.16,0.88),0.12,0.5)
@@ -816,7 +807,7 @@ func _build_car() -> void:
 			# A steering pivot keeps steering rotation separate from wheel spin.
 			var wheel_pivot := Node3D.new()
 			wheel_pivot.name = "Front wheel steering pivot" if z < 0.0 else "Rear wheel pivot"
-			wheel_pivot.position = Vector3(x,0.58,z)
+			wheel_pivot.position = Vector3(x,0.64,z)
 			car.add_child(wheel_pivot)
 			var wheel := _cylinder(wheel_pivot,0.43,0.28,Vector3.ZERO,black)
 			wheel.rotation.z = PI/2
@@ -857,8 +848,8 @@ func _build_vehicle_lights() -> void:
 	for side in [-1, 1]:
 		var headlamp := SpotLight3D.new()
 		headlamp.name = "Front headlamp"
-		headlamp.position = Vector3(float(side) * 0.68, 0.62, -2.28)
-		headlamp.rotation_degrees = Vector3(-2.0, 0.0, 0.0)
+		headlamp.position = Vector3(float(side) * 0.68, 0.68, -2.12)
+		headlamp.rotation_degrees = Vector3(-4.0, 0.0, 0.0)
 		headlamp.light_color = Color(0.86, 0.92, 1.0)
 		headlamp.light_energy = 0.08
 		headlamp.spot_range = 34.0
