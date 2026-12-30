@@ -438,12 +438,15 @@ func _load_settings() -> void:
 	var config := ConfigFile.new()
 	if config.load("user://settings.cfg") == OK:
 		quality_level = str(config.get_value("graphics", "quality", "high"))
+		camera_follow_distance = float(config.get_value("camera", "distance", 10.5))
+	camera_follow_distance = clampf(camera_follow_distance, 6.5, 15.5)
 	if not ["low", "medium", "high", "ultra"].has(quality_level):
 		quality_level = "high"
 
 func _save_settings() -> void:
 	var config := ConfigFile.new()
 	config.set_value("graphics", "quality", quality_level)
+	config.set_value("camera", "distance", camera_follow_distance)
 	config.save("user://settings.cfg")
 
 func _apply_quality() -> void:
