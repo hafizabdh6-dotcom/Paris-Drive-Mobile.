@@ -13,6 +13,8 @@ var reverse_pressed := false
 var left_pressed := false
 var right_pressed := false
 var hud_speed: Label
+var hud_gear: Label
+var speed_bar: ProgressBar
 var touch_controls: CanvasLayer
 var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
@@ -53,11 +55,15 @@ func _process(delta: float) -> void:
 	steering = lerp(steering, steer_input, minf(delta * 4.0, 1.0))
 	if throttle:
 		speed = move_toward(speed, 44.0, delta * 10.5)
-	elif reverse_pressed:
-		# Reverse gear: first slow down, then move backwards while REV is held.
-		speed = move_toward(speed, -12.0, delta * (32.0 if speed > 0.0 else 7.0))
 	elif braking:
-		speed = move_toward(speed, 0.0, delta * 32.0)
+		# Brake pedal always slows the car; reverse is a separate gear command.
+		speed = move_toward(speed, 0.0, delta * 36.0)
+	elif reverse_pressed:
+		# Reverse first brings forward motion to a stop, then moves backward.
+		if speed > 0.0:
+			speed = move_toward(speed, 0.0, delta * 30.0)
+		else:
+			speed = move_toward(speed, -12.0, delta * 7.5)
 	else:
 		speed = move_toward(speed, 0.0, delta * 1.35)
 	var steer_strength := clampf(absf(speed) / 7.0, 0.12, 1.0)
@@ -84,15 +90,21 @@ func _process(delta: float) -> void:
 			npc.position.x = -4.7 if randf() < 0.5 else 4.7
 	if is_instance_valid(hud_notice):
 		hud_notice.visible = notice_timer > 0.0
+	var brake_lamps_on := braking or (reverse_pressed and speed > 0.2)
+	var actually_reversing := reverse_pressed and speed <= 0.2
 	for rear_light in rear_lights:
-		rear_light.light_energy = 3.2 if braking else (1.45 if reverse_pressed else 0.75)
+		rear_light.light_energy = 3.2 if brake_lamps_on else (1.45 if actually_reversing else 0.75)
 	for lens_material in rear_lens_materials:
-		lens_material.emission_energy_multiplier = 2.0 if braking else (1.15 if reverse_pressed else 0.8)
+		lens_material.emission_energy_multiplier = 2.0 if brake_lamps_on else (1.15 if actually_reversing else 0.8)
 	for reverse_light in reverse_lights:
-		reverse_light.light_energy = 2.4 if reverse_pressed else 0.0
+		reverse_light.light_energy = 2.4 if actually_reversing else 0.0
 	_update_camera(delta)
 	if is_instance_valid(hud_speed):
-		hud_speed.text = "%03d  KM/H" % int(absf(speed) * 3.6)
+		hud_speed.text = "%03d" % int(absf(speed) * 3.6)
+	if is_instance_valid(hud_gear):
+		hud_gear.text = "R" if reverse_pressed or speed < -0.2 else ("D" if throttle or speed > 0.2 else "N")
+	if is_instance_valid(speed_bar):
+		speed_bar.value = clampf(absf(speed) * 3.6, 0.0, 160.0)
 
 func _mat(color: Color, roughness := 0.8, metallic := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -395,11 +407,41 @@ func _build_hud() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	touch_controls.add_child(root)
 	hud_speed = Label.new()
-	hud_speed.text = "000  KM/H"
-	hud_speed.add_theme_font_size_override("font_size",28)
+	hud_speed.text = "000"
+	hud_speed.add_theme_font_size_override("font_size",32)
 	hud_speed.add_theme_color_override("font_color",Color.WHITE)
-	hud_speed.position = Vector2(24,22)
+	hud_speed.position = Vector2(24,18)
+	hud_speed.size = Vector2(112,42)
 	root.add_child(hud_speed)
+	var speed_unit := Label.new()
+	speed_unit.text = "KM/H"
+	speed_unit.add_theme_font_size_override("font_size",12)
+	speed_unit.add_theme_color_override("font_color",Color(0.78,0.84,0.90))
+	speed_unit.position = Vector2(27,55)
+	root.add_child(speed_unit)
+	hud_gear = Label.new()
+	hud_gear.text = "N"
+	hud_gear.add_theme_font_size_override("font_size",24)
+	hud_gear.add_theme_color_override("font_color",Color(1.0,0.78,0.25))
+	hud_gear.position = Vector2(145,24)
+	hud_gear.size = Vector2(42,38)
+	root.add_child(hud_gear)
+	speed_bar = ProgressBar.new()
+	speed_bar.position = Vector2(25,78)
+	speed_bar.size = Vector2(170,9)
+	speed_bar.min_value = 0
+	speed_bar.max_value = 160
+	speed_bar.value = 0
+	speed_bar.show_percentage = false
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color(1,1,1,0.18)
+	bar_bg.set_corner_radius_all(5)
+	speed_bar.add_theme_stylebox_override("background",bar_bg)
+	var bar_fill := StyleBoxFlat.new()
+	bar_fill.bg_color = Color(1.0,0.70,0.12,0.95)
+	bar_fill.set_corner_radius_all(5)
+	speed_bar.add_theme_stylebox_override("fill",bar_fill)
+	root.add_child(speed_bar)
 	hud_notice = Label.new()
 	hud_notice.text = "BRAKE!"
 	hud_notice.visible = false
