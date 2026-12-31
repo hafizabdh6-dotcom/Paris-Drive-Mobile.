@@ -800,23 +800,72 @@ func _build_car() -> void:
 	var glass := _mat(Color(0.018,0.055,0.078),0.10,0.58)
 	var trim := _mat(Color(0.38,0.41,0.44),0.22,0.86)
 	var led := _mat(Color(0.78,0.90,1.0),0.16,0.18)
-	# Main low chassis and sculpted wedge nose / rear shoulders.
-	_box(car,Vector3(1.98,0.34,4.48),Vector3(0,0.55,0),yellow,"Low sculpted supercar chassis")
-	var nose := _box(car,Vector3(1.88,0.18,1.38),Vector3(0,0.70,-1.62),yellow,"Sharp sloping front nose")
-	nose.rotation.x = -0.075
-	var rear_deck := _box(car,Vector3(1.92,0.20,1.02),Vector3(0,0.72,1.70),yellow,"Wide rear engine deck")
-	rear_deck.rotation.x = 0.045
+	# Smooth sculpted body: high-resolution ellipsoids replace the old box-shaped shell.
+	# The long lower shell gives the car rounded shoulders and a continuous curved nose.
+	var body_mesh := SphereMesh.new()
+	body_mesh.radius = 1.0
+	body_mesh.height = 2.0
+	body_mesh.radial_segments = 48
+	body_mesh.rings = 24
+	var body_shell := MeshInstance3D.new()
+	body_shell.name = "Smooth continuous yellow supercar body"
+	body_shell.mesh = body_mesh
+	body_shell.scale = Vector3(1.10,0.34,2.42)
+	body_shell.position = Vector3(0,0.57,0)
+	body_shell.material_override = yellow
+	car.add_child(body_shell)
+	# Rounded front hood and rear deck blend into the main shell.
+	var hood_mesh := SphereMesh.new()
+	hood_mesh.radius = 1.0
+	hood_mesh.height = 2.0
+	hood_mesh.radial_segments = 40
+	hood_mesh.rings = 20
+	var hood := MeshInstance3D.new()
+	hood.name = "Curved front hood"
+	hood.mesh = hood_mesh
+	hood.scale = Vector3(0.91,0.105,0.78)
+	hood.position = Vector3(0,0.78,-1.48)
+	hood.material_override = yellow
+	car.add_child(hood)
+	var rear_deck_mesh := SphereMesh.new()
+	rear_deck_mesh.radius = 1.0
+	rear_deck_mesh.height = 2.0
+	rear_deck_mesh.radial_segments = 40
+	rear_deck_mesh.rings = 20
+	var rear_deck := MeshInstance3D.new()
+	rear_deck.name = "Rounded rear engine deck"
+	rear_deck.mesh = rear_deck_mesh
+	rear_deck.scale = Vector3(0.94,0.12,0.55)
+	rear_deck.position = Vector3(0,0.77,1.67)
+	rear_deck.material_override = yellow
+	car.add_child(rear_deck)
 	_box(car,Vector3(2.12,0.15,0.32),Vector3(0,0.39,-2.17),carbon,"Front carbon splitter")
 	_box(car,Vector3(2.14,0.18,0.38),Vector3(0,0.39,2.15),carbon,"Rear diffuser")
-	# Narrow cockpit with a low roof and sharply raked glass.
-	var cabin := _box(car,Vector3(1.58,0.40,1.72),Vector3(0,0.99,0.08),yellow_dark,"Low angular cockpit")
-	cabin.rotation.x = 0.015
-	var roof := _box(car,Vector3(1.40,0.10,0.92),Vector3(0,1.23,0.10),black,"Gloss black low roof")
-	roof.rotation.x = 0.015
-	var windshield := _box(car,Vector3(1.48,0.085,0.88),Vector3(0,1.13,-0.79),glass,"Raked front windscreen")
-	windshield.rotation.x = -0.48
-	var rear_window := _box(car,Vector3(1.38,0.075,0.72),Vector3(0,1.13,0.99),glass,"Sloped rear glass")
-	rear_window.rotation.x = 0.52
+	# Rounded low cockpit with a curved dark glass canopy.
+	var cabin_mesh := SphereMesh.new()
+	cabin_mesh.radius = 1.0
+	cabin_mesh.height = 2.0
+	cabin_mesh.radial_segments = 48
+	cabin_mesh.rings = 24
+	var cabin := MeshInstance3D.new()
+	cabin.name = "Rounded low cockpit"
+	cabin.mesh = cabin_mesh
+	cabin.scale = Vector3(0.80,0.40,1.10)
+	cabin.position = Vector3(0,0.96,0.08)
+	cabin.material_override = yellow_dark
+	car.add_child(cabin)
+	var canopy_mesh := SphereMesh.new()
+	canopy_mesh.radius = 1.0
+	canopy_mesh.height = 2.0
+	canopy_mesh.radial_segments = 48
+	canopy_mesh.rings = 24
+	var canopy := MeshInstance3D.new()
+	canopy.name = "Curved panoramic dark glass canopy"
+	canopy.mesh = canopy_mesh
+	canopy.scale = Vector3(0.72,0.285,0.94)
+	canopy.position = Vector3(0,1.105,0.06)
+	canopy.material_override = glass
+	car.add_child(canopy)
 	# Side glazing, deep air channels and angular door sculpting.
 	for side in [-1,1]:
 		var side_sign := float(side)
