@@ -850,10 +850,16 @@ func _build_car() -> void:
 				arch_surface.add_vertex(inner0)
 				arch_surface.add_vertex(inner1)
 				arch_surface.add_vertex(outer1)
+			arch_surface.generate_normals()
 			var arch_instance := MeshInstance3D.new()
 			arch_instance.name = "Continuous curved wheel fender"
 			arch_instance.mesh = arch_surface.commit()
-			arch_instance.material_override = yellow
+			var arch_material := StandardMaterial3D.new()
+			arch_material.albedo_color = Color(1.0, 0.70, 0.008)
+			arch_material.metallic = 0.20
+			arch_material.roughness = 0.32
+			arch_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			arch_instance.material_override = arch_material
 			car.add_child(arch_instance)
 	# Wheel pivots are deliberately kept at the proven ride height.
 	var tire := _mat(Color(0.012,0.015,0.019),0.82,0.02)
@@ -873,6 +879,18 @@ func _build_car() -> void:
 			var brake_disc_mat := _mat(Color(0.30,0.32,0.34),0.38,0.82)
 			var brake_disc := _cylinder(wheel_spin,0.315,0.035,Vector3(signf(x)*0.125,0.0,0.0),brake_disc_mat)
 			var hub := _cylinder(wheel_spin,0.205,0.30,Vector3(signf(x)*0.145,0.0,0.0),rim)
+			var rim_lip_mesh := TorusMesh.new()
+			rim_lip_mesh.inner_radius = 0.335
+			rim_lip_mesh.outer_radius = 0.365
+			rim_lip_mesh.rings = 32
+			rim_lip_mesh.ring_segments = 12
+			var rim_lip := MeshInstance3D.new()
+			rim_lip.name = "Polished alloy outer rim lip"
+			rim_lip.mesh = rim_lip_mesh
+			rim_lip.material_override = trim
+			rim_lip.rotation.z = PI * 0.5
+			rim_lip.position.x = signf(x) * 0.155
+			wheel_spin.add_child(rim_lip)
 			# Five radial metal spokes are children of the spinning wheel group.
 			for spoke_index in range(5):
 				var spoke_angle := float(spoke_index) * TAU / 5.0
