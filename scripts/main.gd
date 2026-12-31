@@ -787,6 +787,30 @@ func _build_landmarks() -> void:
 	for side in [-1,1]:
 		_box(self, Vector3(1.0,1.1,360), Vector3(43 + float(side)*21.5,0.45,-600), stone, "Seine embankment")
 
+func _make_supercar_surface(profile: Array[Vector4], radial_segments: int = 24) -> ArrayMesh:
+	# Each profile point is (longitudinal Z, half-width, center-height, half-height).
+	# Interpolated elliptical rings create a continuous curved surface instead of stacked boxes.
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring in range(profile.size() - 1):
+		var p0: Vector4 = profile[ring]
+		var p1: Vector4 = profile[ring + 1]
+		for segment in range(radial_segments):
+			var angle0 := TAU * float(segment) / float(radial_segments)
+			var angle1 := TAU * float(segment + 1) / float(radial_segments)
+			var v00 := Vector3(cos(angle0) * p0.y, p0.z + sin(angle0) * p0.w, p0.x)
+			var v01 := Vector3(cos(angle1) * p0.y, p0.z + sin(angle1) * p0.w, p0.x)
+			var v10 := Vector3(cos(angle0) * p1.y, p1.z + sin(angle0) * p1.w, p1.x)
+			var v11 := Vector3(cos(angle1) * p1.y, p1.z + sin(angle1) * p1.w, p1.x)
+			tool.add_vertex(v00)
+			tool.add_vertex(v10)
+			tool.add_vertex(v01)
+			tool.add_vertex(v01)
+			tool.add_vertex(v10)
+			tool.add_vertex(v11)
+	tool.generate_normals()
+	return tool.commit()
+
 func _build_car() -> void:
 	car = Node3D.new()
 	car.position = Vector3.ZERO
@@ -800,72 +824,58 @@ func _build_car() -> void:
 	var glass := _mat(Color(0.018,0.055,0.078),0.10,0.58)
 	var trim := _mat(Color(0.38,0.41,0.44),0.22,0.86)
 	var led := _mat(Color(0.78,0.90,1.0),0.16,0.18)
-	# Smooth sculpted body: high-resolution ellipsoids replace the old box-shaped shell.
-	# The long lower shell gives the car rounded shoulders and a continuous curved nose.
-	var body_mesh := SphereMesh.new()
-	body_mesh.radius = 1.0
-	body_mesh.height = 2.0
-	body_mesh.radial_segments = 48
-	body_mesh.rings = 24
+	# Purpose-built low, wide supercar body: tapered nose, broad wheel shoulders,
+	# pinched waist and muscular rear haunches. Front is negative Z.
+	var body_profile: Array[Vector4] = [
+		Vector4(-2.52,0.08,0.53,0.07),
+		Vector4(-2.38,0.48,0.55,0.13),
+		Vector4(-2.12,0.78,0.57,0.19),
+		Vector4(-1.72,0.94,0.59,0.23),
+		Vector4(-1.28,1.02,0.61,0.26),
+		Vector4(-0.72,1.04,0.63,0.29),
+		Vector4(0.05,1.02,0.64,0.30),
+		Vector4(0.82,1.06,0.63,0.30),
+		Vector4(1.42,1.09,0.61,0.28),
+		Vector4(1.88,1.02,0.58,0.23),
+		Vector4(2.20,0.88,0.55,0.18),
+		Vector4(2.42,0.52,0.53,0.12),
+		Vector4(2.49,0.10,0.52,0.06)
+	]
 	var body_shell := MeshInstance3D.new()
-	body_shell.name = "Smooth continuous yellow supercar body"
-	body_shell.mesh = body_mesh
-	body_shell.scale = Vector3(1.10,0.34,2.42)
-	body_shell.position = Vector3(0,0.57,0)
+	body_shell.name = "Sculpted one-piece wedge supercar body"
+	body_shell.mesh = _make_supercar_surface(body_profile, 32)
 	body_shell.material_override = yellow
 	car.add_child(body_shell)
-	# Rounded front hood and rear deck blend into the main shell.
-	var hood_mesh := SphereMesh.new()
-	hood_mesh.radius = 1.0
-	hood_mesh.height = 2.0
-	hood_mesh.radial_segments = 40
-	hood_mesh.rings = 20
-	var hood := MeshInstance3D.new()
-	hood.name = "Curved front hood"
-	hood.mesh = hood_mesh
-	hood.scale = Vector3(0.91,0.105,0.78)
-	hood.position = Vector3(0,0.78,-1.48)
-	hood.material_override = yellow
-	car.add_child(hood)
-	var rear_deck_mesh := SphereMesh.new()
-	rear_deck_mesh.radius = 1.0
-	rear_deck_mesh.height = 2.0
-	rear_deck_mesh.radial_segments = 40
-	rear_deck_mesh.rings = 20
-	var rear_deck := MeshInstance3D.new()
-	rear_deck.name = "Rounded rear engine deck"
-	rear_deck.mesh = rear_deck_mesh
-	rear_deck.scale = Vector3(0.94,0.12,0.55)
-	rear_deck.position = Vector3(0,0.77,1.67)
-	rear_deck.material_override = yellow
-	car.add_child(rear_deck)
-	_box(car,Vector3(2.12,0.15,0.32),Vector3(0,0.39,-2.17),carbon,"Front carbon splitter")
-	_box(car,Vector3(2.14,0.18,0.38),Vector3(0,0.39,2.15),carbon,"Rear diffuser")
-	# Rounded low cockpit with a curved dark glass canopy.
-	var cabin_mesh := SphereMesh.new()
-	cabin_mesh.radius = 1.0
-	cabin_mesh.height = 2.0
-	cabin_mesh.radial_segments = 48
-	cabin_mesh.rings = 24
-	var cabin := MeshInstance3D.new()
-	cabin.name = "Rounded low cockpit"
-	cabin.mesh = cabin_mesh
-	cabin.scale = Vector3(0.80,0.40,1.10)
-	cabin.position = Vector3(0,0.96,0.08)
-	cabin.material_override = yellow_dark
-	car.add_child(cabin)
-	var canopy_mesh := SphereMesh.new()
-	canopy_mesh.radius = 1.0
-	canopy_mesh.height = 2.0
-	canopy_mesh.radial_segments = 48
-	canopy_mesh.rings = 24
+	# Low fighter-jet canopy with a sloping windscreen and tapered rear glass.
+	var canopy_profile: Array[Vector4] = [
+		Vector4(-1.12,0.48,0.94,0.08),
+		Vector4(-0.92,0.64,1.00,0.20),
+		Vector4(-0.58,0.70,1.04,0.29),
+		Vector4(-0.12,0.72,1.06,0.32),
+		Vector4(0.42,0.72,1.05,0.31),
+		Vector4(0.82,0.68,1.00,0.26),
+		Vector4(1.10,0.48,0.91,0.12)
+	]
 	var canopy := MeshInstance3D.new()
-	canopy.name = "Curved panoramic dark glass canopy"
-	canopy.mesh = canopy_mesh
-	canopy.scale = Vector3(0.72,0.285,0.94)
-	canopy.position = Vector3(0,1.105,0.06)
+	canopy.name = "Panoramic fighter jet glass canopy"
+	canopy.mesh = _make_supercar_surface(canopy_profile, 32)
 	canopy.material_override = glass
 	car.add_child(canopy)
+	# Raised painted shoulder rails frame the dark canopy without boxy roof parts.
+	for side in [-1,1]:
+		var shoulder := _make_supercar_surface([
+			Vector4(-1.02,0.68,0.91,0.035),
+			Vector4(-0.72,0.78,0.94,0.045),
+			Vector4(0.10,0.80,0.94,0.045),
+			Vector4(0.78,0.74,0.91,0.04),
+			Vector4(1.08,0.56,0.85,0.025)
+		], 12)
+		var shoulder_node := MeshInstance3D.new()
+		shoulder_node.name = "Sculpted canopy shoulder"
+		shoulder_node.mesh = shoulder
+		shoulder_node.material_override = yellow_dark
+		shoulder_node.position.x = float(side) * 0.0
+		car.add_child(shoulder_node)
 	# Side glazing, deep air channels and angular door sculpting.
 	for side in [-1,1]:
 		var side_sign := float(side)
