@@ -837,8 +837,8 @@ func _build_car() -> void:
 		for wheel_z in [-1.45,1.45]:
 			for arch_step in range(7):
 				var arch_angle := PI * float(arch_step) / 6.0
-				var arch_y := 0.64 + sin(arch_angle) * 0.49
-				var arch_z := wheel_z + cos(arch_angle) * 0.49
+				var arch_y: float = 0.64 + sin(arch_angle) * 0.49
+				var arch_z: float = float(wheel_z) + cos(arch_angle) * 0.49
 				var arch_piece := _box(car,Vector3(0.13,0.13,0.27),Vector3(float(side)*1.035,arch_y,arch_z),yellow,"Curved wheel arch segment")
 				arch_piece.rotation.x = arch_angle - PI * 0.5
 	# Wheel pivots are deliberately kept at the proven ride height.
