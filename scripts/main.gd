@@ -858,7 +858,8 @@ func _build_car() -> void:
 			# Five radial metal spokes are children of the spinning wheel group.
 			for spoke_index in range(5):
 				var spoke_angle := float(spoke_index) * TAU / 5.0
-				var spoke := _box(wheel_spin,Vector3(0.055,0.29,0.055),Vector3(signf(x)*0.166,0.145,0.0),trim,"Alloy wheel spoke")
+				var spoke_position := Vector3(signf(x)*0.166,sinf(spoke_angle)*0.14,cosf(spoke_angle)*0.14)
+				var spoke := _box(wheel_spin,Vector3(0.055,0.29,0.055),spoke_position,trim,"Alloy wheel spoke")
 				spoke.rotation.x = spoke_angle
 			# A fixed red performance caliper sits over the disc, outside the rotating group.
 			var caliper_mat := _mat(Color(0.72,0.035,0.018),0.32,0.48)
