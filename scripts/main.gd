@@ -801,10 +801,10 @@ func _build_car() -> void:
 	var trim := _mat(Color(0.38,0.41,0.44),0.22,0.86)
 	var led := _mat(Color(0.78,0.90,1.0),0.16,0.18)
 	# Main low chassis and sculpted wedge nose / rear shoulders.
-	_box(car,Vector3(2.08,0.38,4.55),Vector3(0,0.57,0),yellow,"Low sculpted supercar chassis")
-	var nose := _box(car,Vector3(1.94,0.22,1.28),Vector3(0,0.76,-1.62),yellow,"Sharp sloping front nose")
+	_box(car,Vector3(1.98,0.34,4.48),Vector3(0,0.55,0),yellow,"Low sculpted supercar chassis")
+	var nose := _box(car,Vector3(1.88,0.18,1.38),Vector3(0,0.70,-1.62),yellow,"Sharp sloping front nose")
 	nose.rotation.x = -0.075
-	var rear_deck := _box(car,Vector3(1.98,0.24,1.02),Vector3(0,0.78,1.70),yellow,"Wide rear engine deck")
+	var rear_deck := _box(car,Vector3(1.92,0.20,1.02),Vector3(0,0.72,1.70),yellow,"Wide rear engine deck")
 	rear_deck.rotation.x = 0.045
 	_box(car,Vector3(2.12,0.15,0.32),Vector3(0,0.39,-2.17),carbon,"Front carbon splitter")
 	_box(car,Vector3(2.14,0.18,0.38),Vector3(0,0.39,2.15),carbon,"Rear diffuser")
@@ -832,11 +832,15 @@ func _build_car() -> void:
 		door_line.rotation.x = -0.06
 		_box(car,Vector3(0.055,0.22,0.72),Vector3(side_sign*1.055,0.78,1.14),black,"Rear side air intake")
 		_box(car,Vector3(0.08,0.10,0.50),Vector3(side_sign*1.06,0.66,1.48),yellow_dark,"Rear fender blade")
-	# Broad angular wheel arches visually frame the four animated wheels.
+	# Layered curved fender lips follow the wheel radius instead of using square bars.
 	for side in [-1,1]:
 		for wheel_z in [-1.45,1.45]:
-			var arch := _box(car,Vector3(0.16,0.20,1.02),Vector3(float(side)*1.02,0.82,wheel_z),yellow,"Raised angular wheel arch")
-			arch.rotation.x = 0.0
+			for arch_step in range(7):
+				var arch_angle := PI * float(arch_step) / 6.0
+				var arch_y := 0.64 + sin(arch_angle) * 0.49
+				var arch_z := wheel_z + cos(arch_angle) * 0.49
+				var arch_piece := _box(car,Vector3(0.13,0.13,0.27),Vector3(float(side)*1.035,arch_y,arch_z),yellow,"Curved wheel arch segment")
+				arch_piece.rotation.x = arch_angle - PI * 0.5
 	# Wheel pivots are deliberately kept at the proven ride height.
 	var tire := _mat(Color(0.012,0.015,0.019),0.82,0.02)
 	var rim := _mat(Color(0.58,0.61,0.65),0.18,0.92)
@@ -862,8 +866,8 @@ func _build_car() -> void:
 				var spoke := _box(wheel_spin,Vector3(0.055,0.29,0.055),spoke_position,trim,"Alloy wheel spoke")
 				spoke.rotation.x = spoke_angle
 			# A fixed red performance caliper sits over the disc, outside the rotating group.
-			var caliper_mat := _mat(Color(0.72,0.035,0.018),0.32,0.48)
-			_box(wheel_pivot,Vector3(0.10,0.23,0.16),Vector3(signf(x)*0.19,0.16,0.20),caliper_mat,"Red performance brake caliper")
+			var caliper_mat := _mat(Color(0.16,0.18,0.20),0.30,0.62)
+			_box(wheel_pivot,Vector3(0.055,0.15,0.10),Vector3(signf(x)*0.165,0.13,0.16),caliper_mat,"Compact dark brake caliper")
 			player_wheel_nodes.append(wheel_spin)
 			if z < 0.0:
 				player_front_wheel_nodes.append(wheel_pivot)
@@ -887,6 +891,12 @@ func _build_car() -> void:
 		var wing_support := _box(car,Vector3(0.055,0.16,0.07),Vector3(float(side)*0.72,0.96,1.92),carbon,"Slim rear wing support")
 		wing_support.rotation.x = -0.10
 	_box(car,Vector3(1.82,0.075,0.24),Vector3(0,1.055,1.98),carbon,"Slim aerodynamic rear wing")
+	# Subtle hood creases and low side aero blades add definition without bulky blocks.
+	for side in [-1,1]:
+		var hood_crease := _box(car,Vector3(0.035,0.025,1.20),Vector3(float(side)*0.66,0.805,-1.48),yellow_dark,"Sculpted hood crease")
+		hood_crease.rotation.x = -0.035
+		var side_blade := _box(car,Vector3(0.045,0.075,1.55),Vector3(float(side)*1.075,0.52,-0.05),yellow_dark,"Low aerodynamic side blade")
+		side_blade.rotation.x = -0.025
 	# Side mirrors and body details remain within the car's visual envelope.
 	for side in [-1,1]:
 		_box(car,Vector3(0.05,0.08,0.44),Vector3(float(side)*1.07,0.86,0.92),black,"Side cooling vent")
