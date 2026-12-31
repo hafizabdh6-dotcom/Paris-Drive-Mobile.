@@ -803,11 +803,11 @@ func _make_supercar_surface(profile: Array[Vector4], radial_segments: int = 24) 
 			var v10 := Vector3(cos(angle0) * p1.y, p1.z + sin(angle0) * p1.w, p1.x)
 			var v11 := Vector3(cos(angle1) * p1.y, p1.z + sin(angle1) * p1.w, p1.x)
 			tool.add_vertex(v00)
-			tool.add_vertex(v10)
-			tool.add_vertex(v01)
 			tool.add_vertex(v01)
 			tool.add_vertex(v10)
+			tool.add_vertex(v01)
 			tool.add_vertex(v11)
+			tool.add_vertex(v10)
 	tool.generate_normals()
 	return tool.commit()
 
@@ -861,21 +861,6 @@ func _build_car() -> void:
 	canopy.mesh = _make_supercar_surface(canopy_profile, 32)
 	canopy.material_override = glass
 	car.add_child(canopy)
-	# Raised painted shoulder rails frame the dark canopy without boxy roof parts.
-	for side in [-1,1]:
-		var shoulder := _make_supercar_surface([
-			Vector4(-1.02,0.68,0.91,0.035),
-			Vector4(-0.72,0.78,0.94,0.045),
-			Vector4(0.10,0.80,0.94,0.045),
-			Vector4(0.78,0.74,0.91,0.04),
-			Vector4(1.08,0.56,0.85,0.025)
-		], 12)
-		var shoulder_node := MeshInstance3D.new()
-		shoulder_node.name = "Sculpted canopy shoulder"
-		shoulder_node.mesh = shoulder
-		shoulder_node.material_override = yellow_dark
-		shoulder_node.position.x = float(side) * 0.0
-		car.add_child(shoulder_node)
 	# Side glazing, deep air channels and angular door sculpting.
 	for side in [-1,1]:
 		var side_sign := float(side)
