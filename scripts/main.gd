@@ -835,6 +835,34 @@ func _make_led_ribbon(points: Array[Vector2], widths: Array[float], z_depth: flo
 	tool.generate_normals()
 	return tool.commit()
 
+func _make_side_ribbon(points: Array[Vector2], widths: Array[float], x_depth: float) -> ArrayMesh:
+	# Curved tapered panel on the car flank. Vector2 stores (height, length).
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(points.size() - 1):
+		var direction := (points[i + 1] - points[i]).normalized()
+		var normal := Vector2(-direction.y, direction.x)
+		var left0 := points[i] + normal * widths[i] * 0.5
+		var right0 := points[i] - normal * widths[i] * 0.5
+		var left1 := points[i + 1] + normal * widths[i + 1] * 0.5
+		var right1 := points[i + 1] - normal * widths[i + 1] * 0.5
+		tool.add_vertex(Vector3(x_depth, left0.x, left0.y))
+		tool.add_vertex(Vector3(x_depth, right0.x, right0.y))
+		tool.add_vertex(Vector3(x_depth, left1.x, left1.y))
+		tool.add_vertex(Vector3(x_depth, right0.x, right0.y))
+		tool.add_vertex(Vector3(x_depth, right1.x, right1.y))
+		tool.add_vertex(Vector3(x_depth, left1.x, left1.y))
+	tool.generate_normals()
+	return tool.commit()
+
+func _add_side_blade(parent: Node3D, points: Array[Vector2], widths: Array[float], x_depth: float, material: Material, node_name: String) -> void:
+	var blade := MeshInstance3D.new()
+	blade.name = node_name
+	blade.mesh = _make_side_ribbon(points, widths, x_depth)
+	blade.material_override = material
+	blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(blade)
+
 func _add_led_blade(parent: Node3D, points: Array[Vector2], widths: Array[float], z_depth: float, material: Material, node_name: String) -> void:
 	var blade := MeshInstance3D.new()
 	blade.name = node_name
@@ -913,10 +941,29 @@ func _build_car() -> void:
 		mirror.material_override = yellow
 		car.add_child(mirror)
 		_box(car,Vector3(0.13,0.19,2.55),Vector3(side_sign*1.04,0.43,0.04),carbon,"Deep carbon side skirt")
-		var door_line := _box(car,Vector3(0.025,0.28,1.18),Vector3(side_sign*1.047,0.68,0.35),yellow_dark,"Angular door crease")
-		door_line.rotation.x = -0.06
-		_box(car,Vector3(0.055,0.22,0.72),Vector3(side_sign*1.055,0.78,1.14),black,"Rear side air intake")
-		_box(car,Vector3(0.08,0.10,0.50),Vector3(side_sign*1.06,0.66,1.48),yellow_dark,"Rear fender blade")
+		_add_side_blade(car,[
+			Vector2(0.61,-0.38),
+			Vector2(0.66,0.12),
+			Vector2(0.72,0.62),
+			Vector2(0.79,1.05)
+		],[0.018,0.026,0.022,0.010],side_sign*1.052,yellow_dark,"Flowing sculpted door crease")
+		# Deep, tapered rear-quarter intake with a raised painted edge instead of a box.
+		_add_side_blade(car,[
+			Vector2(0.69,0.78),
+			Vector2(0.76,1.02),
+			Vector2(0.87,1.38),
+			Vector2(0.83,1.58)
+		],[0.025,0.15,0.20,0.045],side_sign*1.058,black,"Recessed tapered rear side intake")
+		_add_side_blade(car,[
+			Vector2(0.78,1.00),
+			Vector2(0.86,1.30),
+			Vector2(0.84,1.48)
+		],[0.012,0.018,0.008],side_sign*1.064,yellow_dark,"Sculpted intake upper rim")
+		_add_side_blade(car,[
+			Vector2(0.55,-0.82),
+			Vector2(0.52,-0.15),
+			Vector2(0.55,0.48)
+		],[0.018,0.028,0.012],side_sign*1.076,carbon,"Layered aerodynamic side blade")
 	# Continuous curved fender lips, built as a single triangle strip per wheel.
 	for side in [-1, 1]:
 		for wheel_z in [-1.45, 1.45]:
