@@ -832,15 +832,35 @@ func _build_car() -> void:
 		door_line.rotation.x = -0.06
 		_box(car,Vector3(0.055,0.22,0.72),Vector3(side_sign*1.055,0.78,1.14),black,"Rear side air intake")
 		_box(car,Vector3(0.08,0.10,0.50),Vector3(side_sign*1.06,0.66,1.48),yellow_dark,"Rear fender blade")
-	# Layered curved fender lips follow the wheel radius instead of using square bars.
+	# Continuous curved fender lips: one smooth mesh per wheel and side, no floating blocks.
 	for side in [-1,1]:
 		for wheel_z in [-1.45,1.45]:
-			for arch_step in range(7):
-				var arch_angle := PI * float(arch_step) / 6.0
-				var arch_y: float = 0.64 + sin(arch_angle) * 0.49
-				var arch_z: float = float(wheel_z) + cos(arch_angle) * 0.49
-				var arch_piece := _box(car,Vector3(0.13,0.13,0.27),Vector3(float(side)*1.035,arch_y,arch_z),yellow,"Curved wheel arch segment")
-				arch_piece.rotation.x = arch_angle - PI * 0.5
+			var arch_surface := SurfaceTool.new()
+			arch_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for arch_step in range(16):
+				var a0: float = PI * float(arch_step) / 16.0
+				var a1: float = PI * float(arch_step + 1) / 16.0
+				var outer0 := Vector3(float(side)*1.035,0.64 + sin(a0)*0.52,float(wheel_z) + cos(a0)*0.52)
+				var inner0 := Vector3(float(side)*1.035,0.64 + sin(a0)*0.43,float(wheel_z) + cos(a0)*0.43)
+				var outer1 := Vector3(float(side)*1.035,0.64 + sin(a1)*0.52,float(wheel_z) + cos(a1)*0.52)
+				var inner1 := Vector3(float(side)*1.035,0.64 + sin(a1)*0.43,float(wheel_z) + cos(a1)*0.43)
+				arch_surface.add_vertex(outer0)
+				arch_surface.add_vertex(inner0)
+				arch_surface.add_vertex(outer1)
+				arch_surface.add_vertex(inner0)
+				arch_surface.add_vertex(inner1)
+				arch_surface.add_vertex(outer1)
+			arch_surface.add_vertex(outer1)
+				arch_surface.add_vertex(inner0)
+				arch_surface.add_vertex(outer0)
+				arch_surface.add_vertex(inner1)
+				arch_surface.add_vertex(inner0)
+				arch_surface.add_vertex(outer1)
+			var arch_instance := MeshInstance3D.new()
+			arch_instance.name = "Continuous curved wheel fender"
+			arch_instance.mesh = arch_surface.commit()
+			arch_instance.material_override = yellow
+			car.add_child(arch_instance)
 	# Wheel pivots are deliberately kept at the proven ride height.
 	var tire := _mat(Color(0.012,0.015,0.019),0.82,0.02)
 	var rim := _mat(Color(0.58,0.61,0.65),0.18,0.92)
