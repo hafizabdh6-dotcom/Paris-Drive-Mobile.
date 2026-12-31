@@ -794,7 +794,7 @@ func _build_car() -> void:
 	# Low, wide wedge-shaped supercar silhouette inspired by modern Italian exotics.
 	# Keep the wheel pivots and light mounting coordinates stable for animation.
 	var yellow := _mat(Color(1.0,0.70,0.008),0.20,0.78)
-	var yellow_dark := _mat(Color(0.72,0.40,0.005),0.24,0.68)
+	var yellow_dark := _mat(Color(0.82,0.52,0.012),0.22,0.72)
 	var black := _mat(Color(0.018,0.024,0.030),0.22,0.42)
 	var carbon := _mat(Color(0.028,0.035,0.042),0.34,0.62)
 	var glass := _mat(Color(0.018,0.055,0.078),0.10,0.58)
@@ -809,9 +809,9 @@ func _build_car() -> void:
 	_box(car,Vector3(2.12,0.15,0.32),Vector3(0,0.39,-2.17),carbon,"Front carbon splitter")
 	_box(car,Vector3(2.14,0.18,0.38),Vector3(0,0.39,2.15),carbon,"Rear diffuser")
 	# Narrow cockpit with a low roof and sharply raked glass.
-	var cabin := _box(car,Vector3(1.58,0.48,1.78),Vector3(0,1.02,0.08),yellow_dark,"Low angular cockpit")
+	var cabin := _box(car,Vector3(1.58,0.40,1.72),Vector3(0,0.99,0.08),yellow_dark,"Low angular cockpit")
 	cabin.rotation.x = 0.015
-	var roof := _box(car,Vector3(1.40,0.12,0.92),Vector3(0,1.31,0.10),black,"Gloss black low roof")
+	var roof := _box(car,Vector3(1.40,0.10,0.92),Vector3(0,1.23,0.10),black,"Gloss black low roof")
 	roof.rotation.x = 0.015
 	var windshield := _box(car,Vector3(1.48,0.085,0.88),Vector3(0,1.13,-0.79),glass,"Raked front windscreen")
 	windshield.rotation.x = -0.48
@@ -884,10 +884,9 @@ func _build_car() -> void:
 		_box(car,Vector3(0.42,0.08,0.22),Vector3(float(side)*0.48,0.88,1.98),carbon,"Rear engine vent")
 		var exhaust := _cylinder(car,0.12,0.18,Vector3(float(side)*0.70,0.52,2.30),trim)
 		exhaust.rotation.x = PI/2
-		var wing_support := _box(car,Vector3(0.07,0.30,0.08),Vector3(float(side)*0.72,1.00,1.92),carbon,"Rear wing support")
+		var wing_support := _box(car,Vector3(0.055,0.16,0.07),Vector3(float(side)*0.72,0.96,1.92),carbon,"Slim rear wing support")
 		wing_support.rotation.x = -0.10
-	_box(car,Vector3(1.92,0.10,0.30),Vector3(0,1.16,1.98),black,"Wide aerodynamic rear wing")
-	_box(car,Vector3(1.98,0.055,0.34),Vector3(0,1.22,1.98),yellow_dark,"Rear wing upper blade")
+	_box(car,Vector3(1.82,0.075,0.24),Vector3(0,1.055,1.98),carbon,"Slim aerodynamic rear wing")
 	# Side mirrors and body details remain within the car's visual envelope.
 	for side in [-1,1]:
 		_box(car,Vector3(0.05,0.08,0.44),Vector3(float(side)*1.07,0.86,0.92),black,"Side cooling vent")
