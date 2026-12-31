@@ -846,16 +846,24 @@ func _build_car() -> void:
 			wheel_pivot.name = "Front wheel steering pivot" if z < 0.0 else "Rear wheel pivot"
 			wheel_pivot.position = Vector3(x,0.64,z)
 			car.add_child(wheel_pivot)
-			var wheel := _cylinder(wheel_pivot,0.43,0.28,Vector3.ZERO,tire)
-			wheel.rotation.z = PI/2
-			player_wheel_nodes.append(wheel)
-			var hub := _cylinder(wheel_pivot,0.205,0.30,Vector3(signf(x)*0.145,0.0,0.0),rim)
-			hub.rotation.z = PI/2
-			player_wheel_nodes.append(hub)
-			# Five visible metallic spokes on each wheel face.
+			# One shared spin group keeps the tire, brake disc and alloy spokes rotating together.
+			var wheel_spin := Node3D.new()
+			wheel_spin.name = "Rotating wheel assembly"
+			wheel_spin.rotation.z = PI/2
+			wheel_pivot.add_child(wheel_spin)
+			var wheel := _cylinder(wheel_spin,0.43,0.28,Vector3.ZERO,tire)
+			var brake_disc_mat := _mat(Color(0.30,0.32,0.34),0.38,0.82)
+			var brake_disc := _cylinder(wheel_spin,0.315,0.035,Vector3(signf(x)*0.125,0.0,0.0),brake_disc_mat)
+			var hub := _cylinder(wheel_spin,0.205,0.30,Vector3(signf(x)*0.145,0.0,0.0),rim)
+			# Five radial metal spokes are children of the spinning wheel group.
 			for spoke_index in range(5):
-				var spoke := _box(wheel_pivot,Vector3(0.045,0.30,0.045),Vector3(signf(x)*0.158,0.0,0.0),trim,"Alloy wheel spoke")
-				spoke.rotation.x = float(spoke_index)*TAU/5.0
+				var spoke_angle := float(spoke_index) * TAU / 5.0
+				var spoke := _box(wheel_spin,Vector3(0.055,0.29,0.055),Vector3(signf(x)*0.166,0.145,0.0),trim,"Alloy wheel spoke")
+				spoke.rotation.x = spoke_angle
+			# A fixed red performance caliper sits over the disc, outside the rotating group.
+			var caliper_mat := _mat(Color(0.72,0.035,0.018),0.32,0.48)
+			_box(wheel_pivot,Vector3(0.10,0.23,0.16),Vector3(signf(x)*0.19,0.16,0.20),caliper_mat,"Red performance brake caliper")
+			player_wheel_nodes.append(wheel_spin)
 			if z < 0.0:
 				player_front_wheel_nodes.append(wheel_pivot)
 	# Signature-inspired Y-shaped LED graphics and crisp front fascia.
