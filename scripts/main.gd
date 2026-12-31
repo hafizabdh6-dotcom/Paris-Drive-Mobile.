@@ -811,6 +811,38 @@ func _make_supercar_surface(profile: Array[Vector4], radial_segments: int = 24) 
 	tool.generate_normals()
 	return tool.commit()
 
+func _make_led_ribbon(points: Array[Vector2], widths: Array[float], z_depth: float) -> ArrayMesh:
+	# Smooth, tapered light blade drawn as a thin curved strip on the body surface.
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(points.size() - 1):
+		var direction := (points[i + 1] - points[i]).normalized()
+		var normal := Vector2(-direction.y, direction.x)
+		var left0 := points[i] + normal * widths[i] * 0.5
+		var right0 := points[i] - normal * widths[i] * 0.5
+		var left1 := points[i + 1] + normal * widths[i + 1] * 0.5
+		var right1 := points[i + 1] - normal * widths[i + 1] * 0.5
+		var a := Vector3(left0.x, left0.y, z_depth)
+		var b := Vector3(right0.x, right0.y, z_depth)
+		var c := Vector3(left1.x, left1.y, z_depth)
+		var d := Vector3(right1.x, right1.y, z_depth)
+		tool.add_vertex(a)
+		tool.add_vertex(b)
+		tool.add_vertex(c)
+		tool.add_vertex(b)
+		tool.add_vertex(d)
+		tool.add_vertex(c)
+	tool.generate_normals()
+	return tool.commit()
+
+func _add_led_blade(parent: Node3D, points: Array[Vector2], widths: Array[float], z_depth: float, material: Material, node_name: String) -> void:
+	var blade := MeshInstance3D.new()
+	blade.name = node_name
+	blade.mesh = _make_led_ribbon(points, widths, z_depth)
+	blade.material_override = material
+	blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(blade)
+
 func _build_car() -> void:
 	car = Node3D.new()
 	car.position = Vector3.ZERO
@@ -869,8 +901,17 @@ func _build_car() -> void:
 		window_divider.rotation.x = -0.10
 		var mirror_stem := _box(car,Vector3(0.08,0.12,0.24),Vector3(side_sign*0.88,1.05,-0.63),carbon,"Mirror stem")
 		mirror_stem.rotation.y = side_sign*0.20
-		var mirror := _box(car,Vector3(0.28,0.15,0.34),Vector3(side_sign*1.02,1.10,-0.70),yellow,"Sharp side mirror")
+		var mirror := MeshInstance3D.new()
+		mirror.name = "Sculpted aerodynamic teardrop mirror"
+		var mirror_mesh := SphereMesh.new()
+		mirror_mesh.radius = 0.17
+		mirror_mesh.height = 0.22
+		mirror.mesh = mirror_mesh
+		mirror.scale = Vector3(1.0,0.72,1.35)
+		mirror.position = Vector3(side_sign*1.02,1.10,-0.70)
 		mirror.rotation.y = side_sign*0.20
+		mirror.material_override = yellow
+		car.add_child(mirror)
 		_box(car,Vector3(0.13,0.19,2.55),Vector3(side_sign*1.04,0.43,0.04),carbon,"Deep carbon side skirt")
 		var door_line := _box(car,Vector3(0.025,0.28,1.18),Vector3(side_sign*1.047,0.68,0.35),yellow_dark,"Angular door crease")
 		door_line.rotation.x = -0.06
@@ -935,47 +976,74 @@ func _build_car() -> void:
 			rim_lip.rotation.z = PI * 0.5
 			rim_lip.position.x = signf(x) * 0.155
 			wheel_spin.add_child(rim_lip)
-			# Five radial metal spokes are children of the spinning wheel group.
+			# Five slim rounded alloy spokes replace the chunky rectangular bars.
 			for spoke_index in range(5):
 				var spoke_angle := float(spoke_index) * TAU / 5.0
-				var spoke_position := Vector3(signf(x)*0.166,sin(spoke_angle)*0.14,cos(spoke_angle)*0.14)
-				var spoke := _box(wheel_spin,Vector3(0.055,0.29,0.055),spoke_position,trim,"Alloy wheel spoke")
+				var spoke_position := Vector3(signf(x)*0.166,sin(spoke_angle)*0.145,cos(spoke_angle)*0.145)
+				var spoke := MeshInstance3D.new()
+				spoke.name = "Rounded forged alloy spoke"
+				var spoke_mesh := CapsuleMesh.new()
+				spoke_mesh.radius = 0.032
+				spoke_mesh.height = 0.30
+				spoke.mesh = spoke_mesh
+				spoke.position = spoke_position
 				spoke.rotation.x = spoke_angle
+				spoke.material_override = trim
+				wheel_spin.add_child(spoke)
 			# A fixed red performance caliper sits over the disc, outside the rotating group.
 			var caliper_mat := _mat(Color(0.16,0.18,0.20),0.30,0.62)
 			_box(wheel_pivot,Vector3(0.055,0.15,0.10),Vector3(signf(x)*0.165,0.13,0.16),caliper_mat,"Compact dark brake caliper")
 			player_wheel_nodes.append(wheel_spin)
 			if z < 0.0:
 				player_front_wheel_nodes.append(wheel_pivot)
-	# Signature-inspired Y-shaped LED graphics and crisp front fascia.
+	# Thin, sculpted Y-signature lamps: curved blades instead of square light blocks.
 	for side in [-1,1]:
-		var head_base := _box(car,Vector3(0.48,0.10,0.07),Vector3(float(side)*0.70,0.76,-2.23),black,"Inset headlamp housing")
-		head_base.rotation.y = -float(side)*0.12
-		var led_outer := _box(car,Vector3(0.36,0.045,0.055),Vector3(float(side)*0.70,0.79,-2.25),led,"Angular LED headlight")
-		led_outer.rotation.y = -float(side)*0.20
-		var led_branch := _box(car,Vector3(0.055,0.045,0.22),Vector3(float(side)*0.84,0.79,-2.17),led,"Y split headlight signature")
-		led_branch.rotation.y = float(side)*0.48
-		_box(car,Vector3(0.38,0.12,0.06),Vector3(float(side)*0.72,0.67,2.28),_mat(Color(0.62,0.015,0.008),0.18,0.1),"Slim rear LED lamp")
-		_box(car,Vector3(0.48,0.12,0.16),Vector3(float(side)*0.72,0.48,2.28),black,"Rear exhaust surround")
-	_box(car,Vector3(0.82,0.16,0.07),Vector3(0,0.64,-2.28),black,"Front central grille")
-	_box(car,Vector3(0.68,0.07,0.08),Vector3(0,0.70,-2.33),trim,"Front grille accent")
-	# Rear honeycomb-style vents, twin exhausts and a raised performance wing.
+		var sign_side := float(side)
+		var head_points: Array[Vector2] = [
+			Vector2(sign_side*0.92,0.82),
+			Vector2(sign_side*0.78,0.79),
+			Vector2(sign_side*0.62,0.75),
+			Vector2(sign_side*0.48,0.70)
+		]
+		_add_led_blade(car,head_points,[0.018,0.032,0.030,0.012],-2.31,black,"Inset angular headlamp housing")
+		_add_led_blade(car,head_points,[0.010,0.022,0.020,0.006],-2.345,led,"Curved Y signature LED")
+		var branch_points: Array[Vector2] = [
+			Vector2(sign_side*0.78,0.79),
+			Vector2(sign_side*0.87,0.73),
+			Vector2(sign_side*0.94,0.66)
+		]
+		_add_led_blade(car,branch_points,[0.022,0.018,0.006],-2.346,led,"Split Y headlamp branch")
+		var rear_points: Array[Vector2] = [
+			Vector2(sign_side*0.96,0.72),
+			Vector2(sign_side*0.80,0.76),
+			Vector2(sign_side*0.63,0.74),
+			Vector2(sign_side*0.48,0.68)
+		]
+		var tail_red := _mat(Color(0.72,0.012,0.008),0.18,0.12)
+		_add_led_blade(car,rear_points,[0.018,0.034,0.030,0.010],2.315,tail_red,"Sculpted rear Y LED blade")
+		# Recessed rear exhaust openings are separated from the illuminated lamp.
+		_box(car,Vector3(0.42,0.10,0.08),Vector3(sign_side*0.70,0.49,2.29),black,"Rear exhaust recess")
+	# Low trapezoid-like front intake and a sharp carbon splitter.
+	_box(car,Vector3(0.78,0.12,0.055),Vector3(0,0.63,-2.30),black,"Wide recessed front intake")
+	_box(car,Vector3(1.62,0.055,0.30),Vector3(0,0.43,-2.35),carbon,"Full-width carbon front splitter")
+	# Rear engine cooling slots and a light, raised aero blade.
 	for side in [-1,1]:
-		_box(car,Vector3(0.42,0.08,0.22),Vector3(float(side)*0.48,0.88,1.98),carbon,"Rear engine vent")
-		var exhaust := _cylinder(car,0.12,0.18,Vector3(float(side)*0.70,0.52,2.30),trim)
-		exhaust.rotation.x = PI/2
-		var wing_support := _box(car,Vector3(0.055,0.16,0.07),Vector3(float(side)*0.72,0.96,1.92),carbon,"Slim rear wing support")
+		for vent_index in range(3):
+			var vent := _box(car,Vector3(0.30,0.025,0.045),Vector3(float(side)*0.48,0.89,1.88+float(vent_index)*0.10),black,"Rear engine cooling slot")
+			vent.rotation.x = -0.10
+		var wing_support := _box(car,Vector3(0.045,0.15,0.06),Vector3(float(side)*0.72,0.96,1.92),carbon,"Slim rear wing support")
 		wing_support.rotation.x = -0.10
-	_box(car,Vector3(1.82,0.075,0.24),Vector3(0,1.055,1.98),carbon,"Slim aerodynamic rear wing")
-	# Subtle hood creases and low side aero blades add definition without bulky blocks.
+	_box(car,Vector3(1.82,0.055,0.18),Vector3(0,1.055,1.98),carbon,"Slim aerodynamic rear wing")
+	# Long hood creases and crisp lower side blades.
 	for side in [-1,1]:
-		var hood_crease := _box(car,Vector3(0.035,0.025,1.20),Vector3(float(side)*0.66,0.805,-1.48),yellow_dark,"Sculpted hood crease")
+		var hood_crease := _box(car,Vector3(0.025,0.018,1.18),Vector3(float(side)*0.66,0.805,-1.48),yellow_dark,"Fine sculpted hood crease")
 		hood_crease.rotation.x = -0.035
-		var side_blade := _box(car,Vector3(0.045,0.075,1.55),Vector3(float(side)*1.075,0.52,-0.05),yellow_dark,"Low aerodynamic side blade")
+		var side_blade := _box(car,Vector3(0.035,0.055,1.55),Vector3(float(side)*1.075,0.52,-0.05),yellow_dark,"Slim lower aerodynamic side blade")
 		side_blade.rotation.x = -0.025
-	# Side mirrors and body details remain within the car's visual envelope.
-	for side in [-1,1]:
-		_box(car,Vector3(0.05,0.08,0.44),Vector3(float(side)*1.07,0.86,0.92),black,"Side cooling vent")
+		# Three narrow cooling slats add depth to the rear quarter intake.
+		for vent_index in range(3):
+			var side_vent := _box(car,Vector3(0.035,0.035,0.34),Vector3(float(side)*1.075,0.78,0.98+float(vent_index)*0.10),carbon,"Rear quarter cooling slat")
+			side_vent.rotation.x = -0.08
 
 func _build_vehicle_lights() -> void:
 	# Low-cost vehicle lighting: forward beams and responsive rear brake lamps.
